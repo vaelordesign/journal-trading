@@ -32,6 +32,7 @@ const M = new Function(code + `
            lirePlagesHoraires, dansPlagesHoraires, tradesApresPerteMax, analyseQualite,
            analyseJournees, resultatDe, trancheDuree, trancheTaille,
            rDuTrade, lireR, fmtR, bilanR, surEchelle, NOTE_ECHELLES, analyseBiais, sansTradesSupprimes, resultatTrade, journeeEstBE,
+           compteDe, contratIB, avecFraisLive,
            QUALITES, GRILLE_PORTES, GRILLE_BONUS, grilleRemplie, noteGrille, qualiteDeGrille, analyseGrille };
 `)();
 
@@ -644,6 +645,44 @@ verifier('SMT : +1,33 R avec, -1 R sans, ecart +2,33 R', smt.ecartR, 4 / 3 + 1);
 const stopC = ag.criteres.filter(c => c.k === 'stop')[0];
 verifier('Stop HRL : 3 avec (+1,33 R), 1 sans (-1 R)', stopC.nbOui + '/' + stopC.nbNon, '3/1');
 verifier('score moyen : (88 + 80 + 48 + 88) / 4 = 76', ag.scoreMoyen, 76);
+
+titre('25. Compte live : export Interactive Brokers de TradingView');
+// memes colonnes et meme ecriture des contrats que le vrai fichier, chiffres inventes
+const CSV_IB =
+`Symbol,Side,Type,Quantity,Avg fill price,Limit price,Stop price,Take profit,Stop loss,Last update time,Instruction,Duration,Order ID
+Dec18'26(5),Sell,Stop Loss,1,7010,,7010,,,2026-12-01 10:28:11,,Good Till Cancel,501
+Dec18'26(5),Buy,Limit,1,7000,7000,,,,2026-12-01 10:19:08,,Day,500
+Dec18'26(2),Buy,Market,2,26990,,,,,2026-12-01 10:06:10,,Day,499
+Dec18'26(2),Sell,Stop,2,27000.5,,27001,,,2026-12-01 10:00:08,,Day,498`;
+const ib = M.lireFillsDepuisCSV(CSV_IB, M.MULTIPLICATEURS_DEFAUT, 'interactive-brokers-orders-filled-2026.csv');
+verifier('4 fills lus, aucune ligne ignoree', ib.fills.length + '/' + ib.ignores.length, '4/0');
+verifier('contrats (5) a 7000 = MES, (2) a 27000 = MNQ', ib.fills.map(f => f.symbole).join(' '), 'MES MES MNQ MNQ');
+verifier('tous dans le compte live', ib.fills.every(f => f.compte === 'live'), true);
+verifier('heure lue dans Last update time', new Date(ib.fills[3].temps).getHours(), 10);
+verifier('identifiant a part de ceux de Tradovate', ib.fills[0].id, 'ib-501');
+const gib = M.regrouperEnTrades(ib.fills, M.MULTIPLICATEURS_DEFAUT);
+verifier('2 trades, aucune position ouverte', gib.trades.length + '/' + gib.ouvertes.length, '2/0');
+verifier('MNQ short : 10,5 points x 2 contrats x 2 $ = +42 $', gib.trades[0].net, 42);
+verifier('MES long : 10 points x 5 $ = +50 $', gib.trades[1].net, 50);
+verifier('le trade porte son compte', gib.trades.map(t => t.compte).join(' '), 'live live');
+verifier('(5) a 2500 = M2K, (5) a 48000 = YM, (50) a 7000 = ES, (0.5) = MYM',
+  [["Dec18'26(5)", 2500], ["Dec18'26(5)", 48000], ["Dec18'26(50)", 7000], ["Dec18'26(0.5)", 48000]]
+    .map(x => M.contratIB(x[0], x[1]).symbole).join(' '), 'M2K YM ES MYM');
+verifier('un symbole normal jamais pris pour un contrat IB', M.contratIB('CME_MINI:MES1!', 7000), null);
+const inconnu = M.contratIB("Dec18'26(25)", 100);
+verifier('contrat inconnu : le multiplicateur du fichier reste juste', inconnu.mult, 25);
+// les frais
+const avecFrais = M.regrouperEnTrades(M.avecFraisLive(ib.fills, 0.5), M.MULTIPLICATEURS_DEFAUT);
+verifier('frais 0,50 $ par contrat et par cote : MES -1 $, MNQ -2 $', avecFrais.trades.map(t => t.commission).join(' '), '2 1');
+verifier('les fills de prop firm ne paient pas les frais du live', M.avecFraisLive([{ qte: 2, commission: 0 }], 0.5)[0].commission, 0);
+// meme symbole, deux comptes, en meme temps : les positions ne se melangent pas
+const fp = (id, sens, prix, heure, compte) => ({ id, symbole: 'MES', symboleBrut: 'MES', sens, qte: 1, prix, commission: 0, temps: h(heure), compte });
+const deux = M.regrouperEnTrades([
+  fp('p1', 'Buy', 7000, '10:00:00'), fp('l1', 'Sell', 7004, '10:01:00', 'live'),
+  fp('p2', 'Sell', 7010, '10:05:00'), fp('l2', 'Buy', 7001, '10:06:00', 'live')
+], M.MULTIPLICATEURS_DEFAUT);
+verifier('meme symbole sur les deux comptes : 2 trades distincts', deux.trades.map(t => t.compte + ' ' + t.sens + ' ' + t.net).join(', '), 'prop long 50, live short 15');
+verifier('un ancien trade sans compte est un trade de prop firm', M.compteDe({ cle: 'x' }), 'prop');
 
 console.log('\n' + '='.repeat(58));
 console.log(reussites + ' verifications reussies, ' + echecs + ' echec(s).');

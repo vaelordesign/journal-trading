@@ -12,6 +12,9 @@ aucune donnée qui sort du navigateur.
   (`History`), avec regroupement des ordres en trades
   (position suivie symbole par symbole, prix moyen pondéré, sorties partielles,
   retournements de position, multiplicateurs des contrats à terme).
+- **Deux comptes séparés**, prop firm et live (Interactive Brokers exporté par TradingView) : un bouton
+  en haut change tout, du calendrier aux statistiques. Le journal quotidien est commun, et le compte
+  live n'est jamais publié dans le profil public.
 - **Tableau de bord** : profit net, taux de réussite, facteur de profit, profit moyen,
   ton mois en R (total, % du compte, semaine par semaine), courbe de capital, profit par jour.
 - **Calendrier** mensuel, vert ou rouge, avec les journées hors limites de risque.
@@ -59,7 +62,7 @@ nulle part : pour passer d'un appareil à l'autre, exporter puis importer.
 node verifier-moteur.cjs
 ```
 
-306 vérifications. Le script ne contient pas de copie de la logique : il découpe le bloc
+322 vérifications. Le script ne contient pas de copie de la logique : il découpe le bloc
 compris entre `DEBUT MOTEUR` et `FIN MOTEUR` dans `index.html` et le rejoue, donc il teste
 bien le code livré. Le même test est accessible dans la page, onglet Réglages.
 

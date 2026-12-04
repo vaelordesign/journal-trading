@@ -56,6 +56,27 @@ avec le bon multiplicateur.
 Ces fichiers-là, eux, portent la commission : c'est de là que viennent les 81 $ de frais que
 le journal connaît. Les deux sources cohabitent sans problème dans le même journal.
 
+### Interactive Brokers, ton compte live
+
+Même chemin que ci-dessus : panneau de trading, ordres filtrés sur **Filled**, flèche de
+téléchargement, **Export data**. Le fichier s'appelle `interactive-brokers-orders-filled-....csv`.
+Le journal le reconnaît et range ses trades dans le **Compte live**.
+
+Ce fichier ne contient pas les frais. Écris-les une seule fois dans **Réglages**, carte
+**Compte live** : le montant par contrat et par côté, pris sur ton relevé.
+
+## 1 bis. Prop firm et compte live
+
+En haut de l'écran, deux boutons : **Prop firm** et **Compte live**. Le bouton choisi décide de ce
+que montrent le tableau de bord, le calendrier, les trades et toutes les statistiques. L'argent des
+deux comptes ne s'additionne jamais. Quand tu es sur le live, l'en-tête est souligné en jaune.
+
+- Le **Journal quotidien** est commun aux deux : tes trades live y portent une pastille « live » et
+  chaque compte a son propre résultat du jour.
+- Le compte live a ses propres limites de risque, dans **Réglages**.
+- Un trade rangé dans le mauvais compte se déplace depuis sa fenêtre, ligne **Compte**.
+- Ton **profil public** ne contient que tes prop firms, jamais le compte live.
+
 ## 2. L'importer
 
 1. Dans le journal, onglet **Import**.
@@ -373,7 +394,7 @@ et la définition de chaque critère.
 
 ## 7. Vérifier que le calcul est juste
 
-Le calcul est couvert par 306 vérifications automatiques. Si tu as Node installé, dans ce
+Le calcul est couvert par 322 vérifications automatiques. Si tu as Node installé, dans ce
 dossier :
 
 ```bash

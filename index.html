@@ -76,6 +76,12 @@ header{
   display:grid;place-items:center;font-size:14px;
 }
 .entete-droite{margin-left:auto;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+/* le compte affiche : prop firm ou live (jaune partout, pour ne jamais les confondre) */
+.choix-compte{display:flex;gap:2px;padding:3px;background:var(--fond3);border:1px solid var(--bord2);border-radius:9px}
+.choix-compte button{border:0;background:none;padding:6px 12px;font-size:13px;font-weight:650;color:var(--texte2);border-radius:6px;white-space:nowrap}
+.choix-compte button.on{background:var(--accent);color:#fff}
+.choix-compte button.on[data-compte="live"]{background:var(--jaune);color:#241a00}
+body.vue-live header{border-bottom:2px solid var(--jaune)}
 nav{
   display:flex;gap:2px;padding:0 8px 8px;
   overflow-x:auto;scrollbar-width:thin;
@@ -518,6 +524,9 @@ svg text{font-family:inherit}
 <header>
   <div class="entete-haut">
     <div class="marque"><span class="logo">&#128200;</span> Journal de trading</div>
+    <div class="choix-compte" id="choixCompte" role="group" aria-label="Compte affiché">
+      <button type="button" data-compte="prop">Prop firm</button><button type="button" data-compte="live">Compte live</button>
+    </div>
     <div class="entete-droite">
       <label class="pilule-interrupteur" title="Inclure les trades de backtest (simulés) dans les statistiques">
         <input type="checkbox" id="chkSimules"> Inclure le backtest
@@ -547,6 +556,7 @@ svg text{font-family:inherit}
 </header>
 
 <main>
+  <div class="avis jaunef" id="rappelLive" hidden></div>
   <div class="bandeau-plage" id="bandeau">
     <span class="petit gris">Plage&nbsp;:</span>
     <input type="date" id="plageDebut">
@@ -574,8 +584,13 @@ svg text{font-family:inherit}
       <b>Order history</b>, la petite flèche de téléchargement en haut à droite du tableau,
       puis <b>Export data</b>.
       <br>
-      Dans les deux cas le fichier arrive dans Téléchargements, tu le glisses ici, et les deux
-      sources cohabitent dans le même journal.
+      <br>
+      <b>Interactive Brokers</b> (ton compte live) &rarr; même chemin dans TradingView, filtré sur
+      <b>Filled</b>. Le fichier s'appelle <code>interactive-brokers-orders-filled-....csv</code> et
+      ses trades vont tout seuls dans le <b>Compte live</b>.
+      <br><br>
+      Le fichier arrive dans Téléchargements, tu le glisses ici. Tes prop firms et ton compte live
+      restent séparés partout.
     </div>
     <div class="zone-depot" id="zoneDepot">
       <div class="icone">&#128194;</div>
@@ -847,7 +862,7 @@ svg text{font-family:inherit}
     <h1>Réglages</h1>
 
     <div class="carte">
-      <h3>Compte et risque</h3>
+      <h3>Compte et risque <span class="petit gris">prop firm</span></h3>
       <div class="grille g4">
         <label class="champ"><span>Taille du compte ($)</span><input type="number" id="rgCompte" step="100"></label>
         <label class="champ"><span>Perte quotidienne max ($)</span><input type="number" id="rgPerteJour" step="25"></label>
@@ -859,6 +874,18 @@ svg text{font-family:inherit}
       <div class="petit gris">Une position restée ouverte aussi longtemps sans ordre est mise de côté : c'est presque toujours un export pris avant la sortie. 0 = jamais (si tu gardes des positions d'un jour à l'autre).</div>
       <label class="champ" style="margin:12px 0 0;max-width:420px"><span>Mes heures de trading (heure de cet ordinateur)</span><input id="rgHeures" placeholder="08:30-11:00, 13:30-16:00"></label>
       <div class="petit gris">Laisse vide pour ne pas vérifier. Sinon, chaque trade ouvert en dehors est signalé dans la carte Discipline du jour.</div>
+    </div>
+
+    <div class="carte">
+      <h3>Compte live <span class="petit gris">Interactive Brokers</span></h3>
+      <div class="grille g4">
+        <label class="champ"><span>Taille du compte ($)</span><input type="number" id="rlCompte" data-live="compte" step="100" min="0"></label>
+        <label class="champ"><span>Perte quotidienne max ($)</span><input type="number" id="rlPerteJour" data-live="perteJourMax" step="25" min="0"></label>
+        <label class="champ"><span>Trades max par jour</span><input type="number" id="rlTradesJour" data-live="tradesJourMax" step="1" min="0"></label>
+        <label class="champ"><span>Risque max par trade (%)</span><input type="number" id="rlRisque" data-live="risqueMaxPct" step="0.1" min="0"></label>
+      </div>
+      <label class="champ" style="margin:0;max-width:420px"><span>Frais par contrat et par côté ($)</span><input type="number" id="rlFrais" data-live="frais" step="0.01" min="0"></label>
+      <div class="petit gris">Le fichier d'Interactive Brokers ne contient pas les frais. Prends le montant sur ton relevé&nbsp;: les frais totaux d'un trade de 1 contrat, divisés par 2 (l'entrée et la sortie). Il s'applique à tous tes trades live.</div>
     </div>
 
     <div class="carte">
@@ -1161,6 +1188,39 @@ function multiplicateurDe(racine, table){
   return infoSymbole(racine, table).mult;
 }
 
+/* ---------- les comptes ----------
+   Deux comptes separes partout : 'prop' (les prop firms, Tradovate, tout l'historique
+   d'avant le 4 dec. 2026) et 'live' (argent reel, Interactive Brokers). Un fill ou un
+   trade sans compte appartient aux prop firms. */
+var COMPTES = ['prop', 'live'];
+var NOMS_COMPTES = { prop: 'Prop firm', live: 'Compte live' };
+function compteDe(x){ return x && x.compte === 'live' ? 'live' : 'prop'; }
+
+/* Interactive Brokers, exporte par TradingView, n'ecrit pas MES mais l'echeance et le
+   multiplicateur du contrat : « Dec18'26(5) ». Le multiplicateur donne les contrats
+   possibles (5 = MES, M2K ou YM), le prix tranche. Le profit est juste dans tous les
+   cas, puisque le multiplicateur vient du fichier. */
+var PRIX_REPERES = { MES: 7000, ES: 7000, MNQ: 27000, NQ: 27000, M2K: 2500, RTY: 2500,
+                     MYM: 48000, YM: 48000, MGC: 4200, GC: 4200, MCL: 65, CL: 65 };
+function contratIB(brut, prix, table){
+  var m = /^[a-z]{3}\s?\d{1,2}\s?['’]\d{2}\s?\((\d+(?:\.\d+)?)\)$/i.exec(String(brut || '').trim());
+  if (!m) return null;
+  var t = table || MULTIPLICATEURS_DEFAUT, mult = parseFloat(m[1]);
+  var choix = Object.keys(t).filter(function(k){ return PRIX_REPERES[k] && t[k].mult === mult; });
+  choix.sort(function(a, b){
+    return Math.abs(Math.log(prix / PRIX_REPERES[a])) - Math.abs(Math.log(prix / PRIX_REPERES[b]));
+  });
+  return { symbole: choix[0] || String(brut).trim(), mult: mult };
+}
+// Cet export n'a pas de colonne commission : les frais du compte live viennent de
+// Reglages (par contrat et par cote). Un fill qui porte deja sa commission la garde.
+function avecFraisLive(fills, frais){
+  if (!(frais > 0)) return fills;
+  return (fills || []).map(function(f){
+    return compteDe(f) === 'live' && !f.commission ? Object.assign({}, f, { commission: f.qte * frais }) : f;
+  });
+}
+
 // ---------- lecture du CSV ----------
 // Analyseur maison : guillemets, guillemets doubles echappes, retours de ligne
 // dans les champs, separateur virgule / point-virgule / tabulation.
@@ -1211,7 +1271,7 @@ var ALIAS_COLONNES = {
   prix:      ['fillprice','avgfillprice','averagefillprice','avgprice','executionprice','executedprice','price','prix','prixexecute'],
   commission:['commission','commissions','comm','fees','fee','frais','commissionpaid'],
   tempsPlacement:['placingtime','placedtime','timeplaced','placing','opentime','datetime','date','time'],
-  tempsCloture:  ['closingtime','filltime','filledtime','timeclosed','closetime','executiontime','updatetime','timeexecuted'],
+  tempsCloture:  ['closingtime','filltime','filledtime','timeclosed','closetime','executiontime','updatetime','lastupdatetime','timeexecuted'],
   ordre:     ['orderid','order','id','idordre','ticket','tradeid'],
   statut:    ['status','statut','state','etat']
 };
@@ -1251,7 +1311,8 @@ function statutRetenu(v){
 }
 
 // Lit un CSV et renvoie des fills propres, plus le detail de ce qui a ete ecarte.
-function lireFillsDepuisCSV(texte, table){
+// nomFichier (facultatif) : « interactive-brokers-... » envoie les trades dans le compte live.
+function lireFillsDepuisCSV(texte, table, nomFichier){
   var lignes = parserCSV(texte);
   var res = { fills: [], ignores: [], entetes: [], colonnesManquantes: [], nbLignes: 0 };
   if (!lignes.length) { res.erreur = 'Fichier vide.'; return res; }
@@ -1285,11 +1346,15 @@ function lireFillsDepuisCSV(texte, table){
     var dClot = versDate(lire('tempsCloture'));
     var d = dClot || dPlace;
     if (!d) { res.ignores.push({ ligne: i + 1, raison: 'heure illisible', symbole: symBrut }); continue; }
-    var racine = racineSymbole(symBrut, table);
+    var ib = contratIB(symBrut, prix, table);
+    var live = !!ib || /interactive[-_ ]?brokers/i.test(nomFichier || '');
+    var racine = ib ? ib.symbole : racineSymbole(symBrut, table);
     var ordre = lire('ordre');
     var id = ordre || ('auto-' + racine + '-' + sens + '-' + qte + '-' + prix + '-' + d.getTime());
     res.fills.push({
-      id: String(id),
+      id: (live ? 'ib-' : '') + id,
+      compte: live ? 'live' : 'prop',
+      mult: ib ? ib.mult : undefined,
       symbole: racine,
       symboleBrut: symBrut,
       sens: sens,
@@ -1342,13 +1407,13 @@ function regrouperEnTrades(fills, table, o){
   var liste = (fills || []).slice().sort(function(a, b){
     return (a.temps - b.temps) || String(a.id).localeCompare(String(b.id));
   });
-  var positions = {};   // racine du symbole -> position en cours
+  var positions = {};   // compte + racine du symbole -> position en cours (jamais melangees entre comptes)
   var trades = [];
   var clesVues = {};
 
   function nouvellePosition(f, signe, qte, mult, comm){
     return {
-      symbole: f.symbole, symboleBrut: f.symboleBrut, mult: mult,
+      symbole: f.symbole, symboleBrut: f.symboleBrut, mult: mult, compte: compteDe(f),
       qte: signe * qte, qtePic: qte,
       prixMoyen: f.prix,
       sortieQte: 0, sortieSomme: 0,
@@ -1369,6 +1434,7 @@ function regrouperEnTrades(fills, table, o){
     return {
       cle: cleUnique(p.symbole + '#' + p.premierOrdre),
       source: 'csv',
+      compte: p.compte,
       simule: false,
       symbole: p.symbole,
       symboleBrut: p.symboleBrut,
@@ -1390,7 +1456,7 @@ function regrouperEnTrades(fills, table, o){
 
   function versIncomplet(p){
     return {
-      symbole: p.symbole, symboleBrut: p.symboleBrut, mult: p.mult,
+      symbole: p.symbole, symboleBrut: p.symboleBrut, mult: p.mult, compte: p.compte,
       sens: p.qte > 0 ? 'long' : 'short', qte: Math.abs(p.qte), qtePic: p.qtePic,
       prixEntree: p.prixMoyen, ouverture: p.ouverture, derniere: p.fermeture,
       brutRealise: arrondiFin(p.brut), commission: arrondiFin(p.commission),
@@ -1400,12 +1466,13 @@ function regrouperEnTrades(fills, table, o){
 
   for (var k = 0; k < liste.length; k++) {
     var f = liste[k];
-    var p0 = positions[f.symbole];
+    var kp = compteDe(f) + '|' + f.symbole;
+    var p0 = positions[kp];
     if (ecartMax && p0 && !estZero(p0.qte) && f.temps - p0.fermeture > ecartMax) {
       incomplets.push(versIncomplet(p0));
-      delete positions[f.symbole];
+      delete positions[kp];
     }
-    var mult = multiplicateurDe(f.symbole, t);
+    var mult = f.mult > 0 ? f.mult : multiplicateurDe(f.symbole, t);
     var signe = f.sens === 'Sell' ? -1 : 1;
     var reste = Math.abs(f.qte);
     var qteFill = reste;
@@ -1413,9 +1480,9 @@ function regrouperEnTrades(fills, table, o){
     var commReste = comm;
     var garde = 0;
     while (reste > EPS && garde++ < 1000) {
-      var p = positions[f.symbole];
+      var p = positions[kp];
       if (!p || estZero(p.qte)) {
-        positions[f.symbole] = nouvellePosition(f, signe, reste, mult, commReste);
+        positions[kp] = nouvellePosition(f, signe, reste, mult, commReste);
         reste = 0; commReste = 0;
       } else if ((p.qte > 0) === (signe > 0)) {
         // meme sens : on agrandit, prix moyen pondere
@@ -1443,7 +1510,7 @@ function regrouperEnTrades(fills, table, o){
         reste -= q;
         if (estZero(p.qte)) {
           trades.push(finaliser(p));
-          delete positions[f.symbole];
+          delete positions[kp];
         }
       }
     }
@@ -1454,7 +1521,7 @@ function regrouperEnTrades(fills, table, o){
     var p = positions[s];
     if (estZero(p.qte)) return;
     ouvertes.push({
-      symbole: p.symbole, symboleBrut: p.symboleBrut,
+      symbole: p.symbole, symboleBrut: p.symboleBrut, compte: p.compte,
       sens: p.qte > 0 ? 'long' : 'short',
       qte: Math.abs(p.qte), prixEntree: p.prixMoyen,
       ouverture: p.ouverture, multiplicateur: p.mult,
@@ -2964,6 +3031,8 @@ var REGLAGES_DEFAUT = {
   perteJourMax: 500,
   tradesJourMax: 4,
   risqueMaxPct: 1,
+  // le compte live a ses propres limites ; 0 = pas encore reglee
+  live: { compte: 0, perteJourMax: 0, tradesJourMax: 0, risqueMaxPct: 0, frais: 0 },
   multiplicateurs: JSON.parse(JSON.stringify(MULTIPLICATEURS_DEFAUT)),
   etiquettes: ETIQUETTES_DEFAUT.slice(),
   criteresDiscipline: JSON.parse(JSON.stringify(CRITERES_DEFAUT)),
@@ -2982,6 +3051,7 @@ var E = {
   reglages: JSON.parse(JSON.stringify(REGLAGES_DEFAUT)),
   plage: { debut: null, fin: null },
   ecran: 'bord',
+  vue: 'prop',   // le compte affiche : 'prop' ou 'live' (bouton en haut, voir changerVue)
   calMois: new Date(),
   tri: { col: 'fermeture', sens: -1 },
   journalDate: cleJour(Date.now()),
@@ -3305,6 +3375,7 @@ function fusionnerReglages(r){
   var base = JSON.parse(JSON.stringify(REGLAGES_DEFAUT));
   if (!r) return base;
   Object.keys(r).forEach(function(k){ if (r[k] !== undefined && r[k] !== null) base[k] = r[k]; });
+  base.live = Object.assign({}, REGLAGES_DEFAUT.live, base.live);
   if (!base.multiplicateurs || !Object.keys(base.multiplicateurs).length) {
     base.multiplicateurs = JSON.parse(JSON.stringify(MULTIPLICATEURS_DEFAUT));
   }
@@ -3334,7 +3405,7 @@ async function chargerTout(){
 // Recalcule les trades a partir des fills, en conservant tout ce que
 // Julien a ecrit a la main (stop, cible, notes, etiquettes, captures...).
 async function recalculer(){
-  var g = regrouperEnTrades(E.fills, E.reglages.multiplicateurs, { heuresSansOrdre: E.reglages.heuresSansOrdre });
+  var g = regrouperEnTrades(avecFraisLive(E.fills, E.reglages.live.frais), E.reglages.multiplicateurs, { heuresSansOrdre: E.reglages.heuresSansOrdre });
   E.ouvertes = g.ouvertes;
   E.incomplets = g.incomplets || [];
   var stockes = await dbTous('trades');
@@ -3398,15 +3469,23 @@ function dansPlage(ms){
   if (E.plage.fin !== null && ms > E.plage.fin) return false;
   return true;
 }
+// Les trades du compte affiche en haut de l'ecran. Presque tous les ecrans passent par
+// ces deux fonctions, c'est ce qui garde les stats du live a part de celles des prop firms.
 function tradesActifs(){
+  return tousLesTradesReels().filter(function(t){ return dansPlage(t.fermeture); });
+}
+// compte : 'prop', 'live', ou 'tous' pour le Journal quotidien (commun aux deux)
+function tousLesTradesReels(compte){
+  var c = compte || E.vue;
   return E.trades.filter(function(t){
-    if (t.simule && !E.reglages.inclureSimules) return false;
-    return dansPlage(t.fermeture);
+    return (!t.simule || E.reglages.inclureSimules) && (c === 'tous' || compteDe(t) === c);
   });
 }
-function tousLesTradesReels(){
-  return E.trades.filter(function(t){ return !t.simule || E.reglages.inclureSimules; });
+// Les reglages avec le capital et les limites de risque du compte demande
+function reglagesDe(compte){
+  return compte === 'live' ? Object.assign({}, E.reglages, E.reglages.live) : E.reglages;
 }
+function reglagesVue(){ return reglagesDe(E.vue); }
 function joursTries(stats){
   return Object.keys(stats.jours).sort().map(function(c){ return stats.jours[c]; });
 }
@@ -3418,6 +3497,33 @@ var ECRANS_AVEC_PLAGE = { bord: 1, trades: 1, stats: 1, journees: 1, playbooks: 
 // Toute adresse qui n'est pas un de ces ecrans mene au profil public.
 var ECRANS_VALIDES = ['import', 'bord', 'calendrier', 'trades', 'stats', 'journees', 'playbooks',
                       'regles', 'grille', 'journal', 'discipline', 'carnet', 'comparaison', 'reglages'];
+
+// Les ecrans qui ne montrent que le compte choisi en haut. Les autres (journal quotidien,
+// carnet, import, reglages) sont communs aux deux comptes.
+var ECRANS_PAR_COMPTE = { bord: 1, calendrier: 1, trades: 1, stats: 1, journees: 1, playbooks: 1,
+                          regles: 1, grille: 1, discipline: 1, comparaison: 1 };
+function changerVue(compte){
+  E.vue = compte === 'live' ? 'live' : 'prop';
+  E.selTrades = null;
+  try { localStorage.setItem('jt_compte', E.vue); } catch (e) {}
+  if (ECRANS_PAR_COMPTE[E.ecran]) rendre(); else allerA('bord');
+}
+// le bouton du haut, la ligne jaune et le rappel « Compte live » sur les ecrans concernes
+function peindreVue(){
+  $$('#choixCompte button').forEach(function(b){
+    b.classList.toggle('on', b.dataset.compte === E.vue);
+    b.setAttribute('aria-pressed', b.dataset.compte === E.vue ? 'true' : 'false');
+  });
+  document.body.classList.toggle('vue-live', E.vue === 'live');
+  var r = $('#rappelLive');
+  r.hidden = !(E.vue === 'live' && ECRANS_PAR_COMPTE[E.ecran]);
+  if (r.hidden) return;
+  var nb = tousLesTradesReels('live').length;
+  r.innerHTML = '<b>Compte live.</b> ' + (nb
+    ? 'Tout ce que tu vois ici vient seulement de ton compte live. Tes prop firms sont derrière le bouton <b>Prop firm</b>, en haut.' +
+      (E.reglages.live.frais > 0 ? '' : ' Le profit est affiché <b>avant frais</b> : Interactive Brokers ne les met pas dans le fichier, écris-les une fois dans <b>Réglages</b>, carte Compte live.')
+    : 'Aucun trade pour l\'instant. Glisse ton fichier <b>interactive-brokers-orders-filled</b> dans l\'écran Import, il arrivera ici tout seul.');
+}
 
 function allerA(ecran){
   E.ecran = ecran;
@@ -3456,6 +3562,7 @@ function majChampsPlage(){
 
 function rendre(){
   majChampsPlage();
+  peindreVue();
   var f = {
     import: rendreImport, bord: rendreBord, calendrier: rendreCalendrier,
     trades: rendreTrades, stats: rendreStats, journees: rendreJournees, playbooks: rendrePlaybooks,
@@ -3497,7 +3604,7 @@ async function lireFichiersCsv(fichiers){
     var texte;
     try { texte = await f.text(); }
     catch (e) { erreurs.push(f.name + ' : lecture impossible'); continue; }
-    var lu = lireFillsDepuisCSV(texte, E.reglages.multiplicateurs);
+    var lu = lireFillsDepuisCSV(texte, E.reglages.multiplicateurs, f.name);
     if (lu.erreur) { erreurs.push(f.name + ' : ' + lu.erreur); continue; }
     lus += lu.fills.length;
     lu.ignores.forEach(function(x){ ignores.push(x); });
@@ -3546,11 +3653,17 @@ async function lireFichiersCsv(fichiers){
     html += '<div class="avis jaunef">Rien de nouveau à importer, tous les fills de ce fichier sont déjà dans le journal.</div>' +
       '<button id="btnAnnulerImport">Fermer</button>';
   } else {
+    var nbLive = nouveaux.filter(function(f){ return compteDe(f) === 'live'; }).length;
+    html += (nbLive && nbLive < nouveaux.length)
+      ? '<div class="avis bleuf">' + (nouveaux.length - nbLive) + ' fill(s) vont dans <b>Prop firm</b> et ' + nbLive + ' dans le <b>Compte live</b>.</div>'
+      : '<div class="ligne-choix"><span>Ces trades vont dans</span><div class="choix-boutons" id="impCompte">' +
+          '<button data-v="prop">Prop firm</button><button data-v="live">Compte live</button></div>' +
+          '<span class="petit gris">reconnu tout seul, change-le si ce n\'est pas le bon</span></div>';
     html += '<div class="tableau-boite" style="max-height:260px;overflow-y:auto;margin-bottom:10px"><table><thead><tr>' +
       '<th>Symbole</th><th>Sens</th><th class="num">Qté</th><th class="num">Prix</th><th class="num">Comm.</th><th>Heure</th>' +
       '</tr></thead><tbody>' +
       nouveaux.slice().sort(function(a, b){ return b.temps - a.temps; }).slice(0, 60).map(function(f){
-        return '<tr><td>' + ech(f.symboleBrut) + '</td><td class="' + (f.sens === 'Buy' ? 'vert' : 'rouge') + '">' +
+        return '<tr><td>' + ech(f.mult ? f.symbole + ' ' : '') + '<span' + (f.mult ? ' class="gris mini"' : '') + '>' + ech(f.symboleBrut) + '</span></td><td class="' + (f.sens === 'Buy' ? 'vert' : 'rouge') + '">' +
           (f.sens === 'Buy' ? 'Achat' : 'Vente') + '</td><td class="num">' + fmtNombre(f.qte, 0) + '</td><td class="num">' +
           prix(f.prix) + '</td><td class="num gris">' + fmtNombre(f.commission, 2) + '</td><td class="gris">' + fmtDate(f.temps) + '</td></tr>';
       }).join('') + '</tbody></table></div>' +
@@ -3559,18 +3672,33 @@ async function lireFichiersCsv(fichiers){
   }
   html += '</div>';
   $('#resumeImport').innerHTML = html;
+  var ic = $('#impCompte');
+  if (ic) {
+    peindreChoix(ic, compteDe(nouveaux[0]));
+    $$('button', ic).forEach(function(b){
+      b.onclick = function(){
+        E.importEnAttente.forEach(function(f){ f.compte = b.dataset.v; });
+        peindreChoix(ic, b.dataset.v);
+      };
+    });
+  }
   var bv = $('#btnValiderImport');
   if (bv) bv.onclick = async function(){
     bv.disabled = true; bv.textContent = 'Import en cours...';
     await dbMettreLot('fills', E.importEnAttente);
     E.fills = E.fills.concat(E.importEnAttente);
+    var versLive = E.importEnAttente.some(function(f){ return compteDe(f) === 'live'; });
+    var versProp = E.importEnAttente.some(function(f){ return compteDe(f) === 'prop'; });
     E.importEnAttente = [];
     await recalculer();
     var publie = false;
-    if (E.reglages.profilAuto && E.reglages.clePublication) publie = await publierProfil(true);
+    // le profil public ne contient que les prop firms : rien a republier pour un import live
+    if (versProp && E.reglages.profilAuto && E.reglages.clePublication) publie = await publierProfil(true);
     $('#resumeImport').innerHTML = '<div class="avis vertf"><b>Import terminé.</b> ' +
       E.trades.length + ' trades dans le journal.' +
-      (publie ? ' Ton profil public a été mis à jour.' : '') + '</div>';
+      (publie ? ' Ton profil public a été mis à jour.' : '') +
+      (versLive ? ' <button class="pt" id="btnVoirLive" style="margin-left:8px">Voir mon compte live</button>' : '') + '</div>';
+    if (versLive) $('#btnVoirLive').onclick = function(){ changerVue('live'); };
     rendreImport();
     toast('Import terminé, ' + E.trades.length + ' trades au total.' +
       (publie ? ' Profil public à jour.' : ''), 'vertf');
@@ -3647,13 +3775,14 @@ function rendreBord(){
   rendreBordR(br, trades.length);
 
   // ---- positions ouvertes ----
-  if (!E.ouvertes.length) {
+  var ouvertes = E.ouvertes.filter(function(o){ return compteDe(o) === E.vue; });
+  if (!ouvertes.length) {
     $('#bordOuvertes').innerHTML = '<div class="petit gris">Aucune position ouverte. Tous les fills importés se referment.</div>';
   } else {
     $('#bordOuvertes').innerHTML = '<div class="petit gris" style="margin-bottom:8px">Ces positions ne sont pas comptées dans les statistiques : le profit n\'est pas encore réalisé.</div>' +
       '<div class="tableau-boite"><table><thead><tr><th>Symbole</th><th>Sens</th><th class="num">Qté</th>' +
       '<th class="num">Prix moyen</th><th>Depuis</th><th class="num">Deja réalisé</th></tr></thead><tbody>' +
-      E.ouvertes.map(function(o){
+      ouvertes.map(function(o){
         return '<tr><td>' + ech(o.symbole) + '</td><td class="' + (o.sens === 'long' ? 'vert' : 'rouge') + '">' +
           (o.sens === 'long' ? 'Long' : 'Short') + '</td><td class="num">' + fmtNombre(o.qte, 0) + '</td>' +
           '<td class="num">' + prix(o.prixEntree) + '</td><td class="gris">' + fmtDate(o.ouverture) + '</td>' +
@@ -3666,8 +3795,8 @@ function rendreBord(){
 }
 
 // Les trades reels fermes pendant un mois du calendrier (mois de 0 a 11), toute plage confondue.
-function tradesDuMois(an, mois){
-  return tousLesTradesReels().filter(function(t){
+function tradesDuMois(an, mois, compte){
+  return tousLesTradesReels(compte).filter(function(t){
     var f = new Date(t.fermeture);
     return f.getFullYear() === an && f.getMonth() === mois;
   });
@@ -3741,7 +3870,7 @@ function rendreMoisR(){
     if (!semaines[k]) semaines[k] = { total: 0, nb: 0 };
     semaines[k].total += r; semaines[k].nb++;
   });
-  var rg = E.reglages;
+  var rg = reglagesVue();
   var pctRisque = rg.risqueMaxPct > 0 ? rg.risqueMaxPct : null;
   var html = '<div style="display:flex;gap:16px;align-items:baseline;flex-wrap:wrap;margin-bottom:8px">' +
       '<div class="' + cls(b.total) + '" style="font-size:34px;font-weight:700;line-height:1.1;font-variant-numeric:tabular-nums">' + fmtR(b.total) + '</div>' +
@@ -3765,12 +3894,15 @@ function rendreMoisR(){
 }
 
 function rendreAlertesRisque(s, trades){
-  var rg = E.reglages;
+  var rg = reglagesVue();
   var infra = joursEnInfraction(s, rg, trades);
   var cles = Object.keys(infra);
   var html = '';
   if (!cles.length) {
-    if (s.nb) html = '<div class="avis vertf">Aucune limite de risque dépassée sur la plage choisie. ' +
+    if (s.nb && !(rg.perteJourMax > 0 || rg.tradesJourMax > 0 || rg.risqueMaxPct > 0)) {
+      html = '<div class="avis bleuf">Ce compte n\'a pas encore de limites de risque. Écris ta perte max par jour, ton nombre de trades et la taille du compte dans ' +
+        '<b>Réglages</b>, carte Compte live : le journal te dira quand tu les dépasses.</div>';
+    } else if (s.nb) html = '<div class="avis vertf">Aucune limite de risque dépassée sur la plage choisie. ' +
       'Limites actuelles : perte max ' + fmtArgent(rg.perteJourMax, 0) + ' par jour, ' + rg.tradesJourMax +
       ' trades max par jour, ' + fmtNombre(rg.risqueMaxPct, 2) + ' % de risque par trade.</div>';
   } else {
@@ -3807,14 +3939,15 @@ function rendreAlertesRisque(s, trades){
       fmtArgent(cout) + '. C\'est du stop déplacé ou du stop pas respecté.</div>';
   }
   // trades incomplets : une sortie manque dans les exports
-  if (E.incomplets && E.incomplets.length) {
-    var plus = E.incomplets.length > 1;
-    html = '<div class="avis jaunef"><b>' + E.incomplets.length + ' trade' + (plus ? 's' : '') + ' incomplet' +
+  var incomplets = (E.incomplets || []).filter(function(x){ return compteDe(x) === E.vue; });
+  if (incomplets.length) {
+    var plus = incomplets.length > 1;
+    html = '<div class="avis jaunef"><b>' + incomplets.length + ' trade' + (plus ? 's' : '') + ' incomplet' +
       (plus ? 's' : '') + ', mis de côté.</b> Il manque ' + (plus ? 'leur' : 'sa') + ' sortie dans tes exports : ' +
-      E.incomplets.map(function(x){
+      incomplets.map(function(x){
         return '<b>' + ech(x.symbole) + ' ' + (x.sens === 'long' ? 'long' : 'short') + ' ' + fmtNombre(x.qte, 0) + '</b> entré le ' + fmtDate(x.ouverture);
       }).join(', ') + '. ' + (plus ? 'Ils ne comptent' : 'Il ne compte') + ' nulle part, pour ne pas fausser tes trades suivants. Pour ' +
-      (plus ? 'les' : 'le') + ' compléter, exporte de nouveau cette journée dans Tradovate (Orders, Filled, à la bonne date) et importe le fichier : ' +
+      (plus ? 'les' : 'le') + ' compléter, exporte de nouveau cette journée ' + (E.vue === 'live' ? 'dans TradingView' : 'dans Tradovate') + ' (Orders, Filled, à la bonne date) et importe le fichier : ' +
       (plus ? 'ils redeviendront des trades normaux' : 'il redeviendra un trade normal') + '.</div>' + html;
   }
   $('#bordAlertes').innerHTML = html;
@@ -3883,7 +4016,7 @@ function rendreCalendrier(){
     return f.getFullYear() === an && f.getMonth() === mois;
   });
   var sMois = statsDeTrades(duMois);
-  var infra = joursEnInfraction(sMois, E.reglages, duMois);
+  var infra = joursEnInfraction(sMois, reglagesVue(), duMois);
 
   $('#calNoms').innerHTML = nomsJoursHtml();
   var seuilBE = (E.reglages.seuilBE === undefined || E.reglages.seuilBE === null) ? SEUIL_BE_DEFAUT : E.reglages.seuilBE;
@@ -4046,7 +4179,7 @@ function ligneTrade(compact, t){
   var sel = !compact && E.selTrades;
   return '<tr class="clic' + (sel && E.selTrades[t.cle] ? ' choisi' : '') + '" data-cle="' + ech(t.cle) + '">' +
     (sel ? '<td class="case-sel"><input type="checkbox" tabindex="-1"' + (E.selTrades[t.cle] ? ' checked' : '') + '></td>' : '') +
-    '<td>' + ech(t.symbole) + (t.simule ? ' <span class="puce j">simulé</span>' : '') +
+    '<td>' + ech(t.symbole) + (E.ecran === 'journal' && compteDe(t) === 'live' ? ' <span class="puce j">live</span>' : '') + (t.simule ? ' <span class="puce j">simulé</span>' : '') +
       (t.source === 'manuel' && !t.simule ? ' <span class="puce a">manuel</span>' : '') + '</td>' +
     '<td class="gris">' + fmtDate(t.ouverture) + '</td>' +
     '<td class="gris">' + fmtDate(t.fermeture) + '</td>' +
@@ -4141,6 +4274,9 @@ async function ouvrirTrade(cle){
     '<div>' +
       '<h4>Ce que le CSV dit</h4>' +
       '<div class="tableau-boite" style="margin-bottom:12px"><table class="auto"><tbody>' +
+        ligneInfo('Compte', '<select id="tdCompte" style="width:auto">' + COMPTES.map(function(c){
+          return '<option value="' + c + '"' + (compteDe(t) === c ? ' selected' : '') + '>' + NOMS_COMPTES[c] + '</option>';
+        }).join('') + '</select>') +
         ligneInfo('Symbole', ech(t.symboleBrut || t.symbole)) +
         ligneInfo('Multiplicateur', fmtArgent(t.multiplicateur, 2) + ' par point') +
         ligneInfo('Quantité', fmtNombre(t.qte, 0) + (t.nbFills ? ' <span class="gris mini">(' + t.nbFills + ' fills)</span>' : '')) +
@@ -4232,8 +4368,8 @@ async function ouvrirTrade(cle){
     });
     var risque = risqueDollars(tmp), rp = rPlanifie(tmp), rr = rDuTrade(tmp);
     colorerSaisieR($('#tdRManuel'), rm);
-    var plafond = E.reglages.compte > 0 && E.reglages.risqueMaxPct > 0
-      ? E.reglages.compte * E.reglages.risqueMaxPct / 100 : null;
+    var rgT = reglagesDe(compteDe(t));
+    var plafond = rgT.compte > 0 && rgT.risqueMaxPct > 0 ? rgT.compte * rgT.risqueMaxPct / 100 : null;
     var html = '<div class="tableau-boite"><table class="auto"><tbody>' +
       ligneInfo('Risque accepté', risque === null ? '<span class="gris">renseigne le stop prévu</span>' :
         fmtArgent(risque) + (plafond ? ' <span class="' + (risque > plafond * 1.02 ? 'rouge' : 'gris') + ' mini">(limite ' +
@@ -4369,7 +4505,9 @@ async function ouvrirTrade(cle){
     var regles = {};
     $$('#tdRegles input[data-regle]').forEach(function(i){ if (i.checked) regles[i.dataset.regle] = true; });
     t.regles = regles;
+    var compteChoisi = $('#tdCompte').value;
     await dbMettre('trades', nettoyerPourDb(t));
+    if (compteChoisi !== compteDe(t)) await deplacerTrade(t, compteChoisi);
     enrichirTrades();
     fermerModale();
     rendre();
@@ -4440,6 +4578,29 @@ function colorerSaisieR(input, v){
   input.classList.toggle('r-faux', v !== null && isNaN(v));
 }
 // IndexedDB n'accepte pas les champs derives circulaires : on enleve ce qui est recalcule.
+// Change un trade de compte. Un trade importe se deplace avec ses ordres, sinon il
+// reviendrait au prochain recalcul ; et un ordre qui ferme un trade puis en ouvre un
+// autre emmene les deux, pour que les positions restent justes.
+async function deplacerTrade(t, compte){
+  if (t.source !== 'csv') {
+    t.compte = compte;
+    await dbMettre('trades', nettoyerPourDb(t));
+    return;
+  }
+  var ids = {}, avant = -1, nb = 0;
+  (t.fills || []).forEach(function(id){ ids[id] = true; nb++; });
+  while (nb !== avant) {
+    avant = nb;
+    E.trades.forEach(function(x){
+      if (x.source !== 'csv' || !(x.fills || []).some(function(id){ return ids[id]; })) return;
+      x.fills.forEach(function(id){ if (!ids[id]) { ids[id] = true; nb++; } });
+    });
+  }
+  var bouges = E.fills.filter(function(f){ return ids[f.id]; });
+  bouges.forEach(function(f){ f.compte = compte; });
+  await dbMettreLot('fills', bouges);
+  await recalculer();
+}
 function nettoyerPourDb(t){
   var c = Object.assign({}, t);
   delete c.playbookRegles;
@@ -4612,6 +4773,9 @@ function formulaireTrade(simuleParDefaut){
       '<label class="champ"><span>Stratégie</span><select id="ntPb"><option value="">-- aucune --</option>' +
         E.playbooks.map(function(p){ return '<option value="' + ech(p.id) + '">' + ech(p.name) + '</option>'; }).join('') +
       '</select></label>' +
+      '<label class="champ"><span>Compte</span><select id="ntCompte">' + COMPTES.map(function(c){
+        return '<option value="' + c + '"' + (E.vue === c ? ' selected' : '') + '>' + NOMS_COMPTES[c] + '</option>';
+      }).join('') + '</select></label>' +
       '<label class="champ"><span>Type</span><select id="ntSimule">' +
         '<option value="1"' + (simuleParDefaut ? ' selected' : '') + '>Backtest (simulé)</option>' +
         '<option value="0"' + (simuleParDefaut ? '' : ' selected') + '>Trade reel</option></select></label>' +
@@ -4661,7 +4825,7 @@ function formulaireTrade(simuleParDefaut){
     var ts = inputVersMs($('#ntTS').value) || te;
     if (ts < te) { var x = te; te = ts; ts = x; }
     var t = {
-      cle: 'man-' + uid(), source: 'manuel',
+      cle: 'man-' + uid(), source: 'manuel', compte: $('#ntCompte').value,
       simule: $('#ntSimule').value === '1',
       symbole: a.sym, symboleBrut: $('#ntSym').value.trim().toUpperCase() || a.sym,
       sens: a.sens, qte: a.qte,
@@ -4792,7 +4956,7 @@ function rendreJournees(){ rendreStatsJournees(tradesActifs()); }
    Tout le calcul est dans analyseJournees (moteur, teste par verifier-moteur.cjs).
    Ici on ne fait que l'afficher et l'expliquer en phrases. */
 function rendreStatsJournees(trades){
-  var rg = E.reglages;
+  var rg = reglagesVue();
   var seuil = (rg.seuilBE === undefined || rg.seuilBE === null) ? SEUIL_BE_DEFAUT : rg.seuilBE;
   var a = analyseJournees(trades, { seuilBE: seuil, perteJourMax: rg.perteJourMax });
   var moy = function(v){ return v === null || v === undefined ? '--' : signe(v, 0); };
@@ -5495,16 +5659,21 @@ function majStatBiais(){
 // est tape dans la carte Discipline du jour. Renvoie les stats du jour.
 function peindreResultatJournee(){
   var cle = E.journalDate;
-  var duJour = tousLesTradesReels().filter(function(t){ return cleJour(t.fermeture) === cle; });
-  duJour.sort(function(a, b){ return a.fermeture - b.fermeture; });
-  var s = statsDeTrades(duJour);
-  var infra = joursEnInfraction(s, E.reglages, duJour);
-  var br = bilanR(duJour);
+  var tousDuJour = tousLesTradesReels('tous').filter(function(t){ return cleJour(t.fermeture) === cle; });
+  tousDuJour.sort(function(a, b){ return a.fermeture - b.fermeture; });
   var jMois = jourDepuisCle(cle);
-  var bMois = bilanR(tradesDuMois(jMois.getFullYear(), jMois.getMonth()));
+  // un bloc par compte trade ce jour-la : l'argent du live et celui des prop firms ne s'additionnent jamais
+  var comptes = COMPTES.filter(function(c){ return tousDuJour.some(function(t){ return compteDe(t) === c; }); });
+  if (!comptes.length) comptes = [E.vue];
+  var titres = comptes.length > 1 || comptes[0] === 'live';
 
-  $('#journalResultat').innerHTML =
-    '<h3>' + fmtJourLong(cle) + '</h3>' +
+  $('#journalResultat').innerHTML = '<h3>' + fmtJourLong(cle) + '</h3>' + comptes.map(function(c, i){
+    var duJour = tousDuJour.filter(function(t){ return compteDe(t) === c; });
+    var s = statsDeTrades(duJour);
+    var infra = joursEnInfraction(s, reglagesDe(c), duJour);
+    var br = bilanR(duJour);
+    var bMois = bilanR(tradesDuMois(jMois.getFullYear(), jMois.getMonth(), c));
+    return (titres ? '<h4 style="margin-top:' + (i ? 16 : 0) + 'px">' + NOMS_COMPTES[c] + '</h4>' : '') +
     '<div class="grille g2">' +
       chiffre('Profit du jour', duJour.length ? signe(s.net) : '--', duJour.length + ' trade(s)', cls(s.net)) +
       chiffre('Gagnants / perdants', duJour.length ? (s.nbG + ' / ' + s.nbP) : '--',
@@ -5515,14 +5684,15 @@ function peindreResultatJournee(){
     (bMois.nb ? '<div style="margin-top:' + (br.nb ? '4' : '10') + 'px">Total R du mois (' + MOIS_FR[jMois.getMonth()] + ') : <b class="' + cls(bMois.total) + '">' +
       fmtR(bMois.total) + '</b> <span class="petit gris">(' + bMois.nb + ' trade' + (bMois.nb > 1 ? 's' : '') + ')</span></div>' : '') +
     (infra[cle] ? '<div class="avis rougef" style="margin-top:12px"><b>Limites dépassées :</b> ' + ech(infra[cle].join(' ; ')) + '</div>' : '');
+  }).join('');
 
-  $('#journalTrades').innerHTML = duJour.length
-    ? tableauTrades(duJour, true)
+  $('#journalTrades').innerHTML = tousDuJour.length
+    ? tableauTrades(tousDuJour, true)
     : '<div class="petit gris">Aucun trade clôturé ce jour-la.</div>';
   $$('#journalTrades tr[data-cle]').forEach(function(tr){
     tr.onclick = function(){ ouvrirTrade(tr.dataset.cle); };
   });
-  return s;
+  return statsDeTrades(tousDuJour);
 }
 
 function rendreJournal(){
@@ -5579,16 +5749,18 @@ async function majListeJournees(){
   });
   Object.keys(parJour).forEach(function(c){ if (cles.indexOf(c) < 0) cles.push(c); });
   cles.sort().reverse();
-  var tousStats = statsDeTrades(tousLesTradesReels());
+  var statsProp = statsDeTrades(tousLesTradesReels('prop')), statsLive = statsDeTrades(tousLesTradesReels('live'));
   $('#journalListe').innerHTML = cles.length ? '<div class="liste-pieces">' + cles.slice(0, 40).map(function(c){
     var j = E.jours[c] || {};
-    var net = tousStats.jours[c] ? tousStats.jours[c].net : null;
+    var net = statsProp.jours[c] ? statsProp.jours[c].net : null;
+    var netLive = statsLive.jours[c] ? statsLive.jours[c].net : null;
     var extrait = (texteMatin(j) + ' ' + texteResume(j)).trim().replace(/\s+/g, ' ').slice(0, 110);
     return '<div class="piece" data-jr="' + c + '">' +
       '<div style="flex:1 1 auto"><div class="t">' + fmtJourLong(c) + '</div>' +
       '<div class="d">' + (extrait ? ech(extrait) + (extrait.length >= 110 ? '...' : '') : '<i>pas de texte</i>') + '</div></div>' +
       (parJour[c] ? '<div class="puce a nowrap">&#128247; ' + parJour[c] + '</div>' : '') +
       pastilleDiscipline(j.discipline, 'discipline ' + j.discipline + '/10') +
+      (netLive === null ? '' : '<div class="nowrap"><span class="puce j">live</span> <span class="gras ' + cls(netLive) + '">' + signe(netLive, 0) + '</span></div>') +
       '<div class="' + cls(net) + ' gras nowrap">' + (net === null ? '' : signe(net, 0)) + '</div></div>';
   }).join('') + '</div>' : '<div class="petit gris">Aucune journée écrite pour l\'instant.</div>';
   $$('#journalListe [data-jr]').forEach(function(d){
@@ -5741,6 +5913,7 @@ function rendreCarteDiscipline(cle, jourStats){
           '<div class="t" data-ouvrir title="ouvrir le détail du trade">' +
             '<span class="gris">' + fmtHeureCourte(t.ouverture) + '</span> &middot; ' + ech(t.symbole) + ' ' +
             (t.sens === 'long' ? 'Long' : 'Short') + ' ' + fmtNombre(t.qte, 0) +
+            (compteDe(t) === 'live' ? ' <span class="puce j">live</span>' : '') +
             ' &middot; <b class="' + cls(t.net) + '">' + signe(t.net, 0) + '</b></div>' +
           '<div class="echelle5 q6">' + boutonsQualite(t.qualite) + '</div>' +
           '<div class="saisie-r"><input data-r autocomplete="off" placeholder="R" title="Ton résultat en R" value="' + rPourSaisie(t.rManuel) + '">' +
@@ -5771,8 +5944,17 @@ function rendreCarteDiscipline(cle, jourStats){
       '</div>' +
     '</div>';
 
-  var faits = faitsDiscipline(jourStats, rg);
-  var suspects = jourStats ? tradesSuspectsVengeance(jourStats.trades) : [];
+  // chaque compte est jugé sur ses propres limites
+  var faits = [], suspects = [];
+  var parCompte = COMPTES.map(function(c){
+    return { c: c, trades: jourStats ? jourStats.trades.filter(function(t){ return compteDe(t) === c; }) : [] };
+  }).filter(function(x){ return x.trades.length; });
+  parCompte.forEach(function(x){
+    faitsDiscipline(statsDeTrades(x.trades).jours[cle], reglagesDe(x.c)).forEach(function(f){
+      faits.push(parCompte.length > 1 ? Object.assign({}, f, { texte: NOMS_COMPTES[x.c] + ' : ' + f.texte }) : f);
+    });
+    suspects = suspects.concat(tradesSuspectsVengeance(x.trades));
+  });
   $('#discFaits').innerHTML = !jourStats
     ? '<div class="petit gris">Aucun trade clôturé ce jour-là. Ne pas trader quand rien ne se présente, c\'est aussi de la discipline.</div>'
     : '<div class="faits">' + faits.map(function(f){
@@ -6072,7 +6254,7 @@ function rendreDiscipline(){
   var s = statsDeTrades(trades);
   var jours = Object.keys(E.jours).filter(function(c){ return dansPlage(jourDepuisCle(c).getTime()); })
     .map(function(c){ return E.jours[c]; });
-  var an = analyseDiscipline(jours, s.jours, { reglages: E.reglages, criteres: E.reglages.criteresDiscipline });
+  var an = analyseDiscipline(jours, s.jours, { reglages: reglagesVue(), criteres: E.reglages.criteresDiscipline });
   var aq = analyseQualite(trades);
   var haute = an.niveaux[0], moyenne = an.niveaux[1], basse = an.niveaux[2];
   var moyOuTiret = function(v){ return v === null ? '--' : signe(v, 0); };
@@ -6492,8 +6674,7 @@ function rendreComparaison(){
   }
   var filtre = function(d1, d2){
     var t1 = debutJour(jourDepuisCle(d1)), t2 = finJour(jourDepuisCle(d2));
-    return E.trades.filter(function(t){
-      if (t.simule && !E.reglages.inclureSimules) return false;
+    return tousLesTradesReels().filter(function(t){
       return t.fermeture >= t1 && t.fermeture <= t2;
     });
   };
@@ -6605,6 +6786,7 @@ function rendreReglages(){
   $('#rgPerteJour').value = r.perteJourMax;
   $('#rgTradesJour').value = r.tradesJourMax;
   $('#rgRisque').value = r.risqueMaxPct;
+  $$('[data-live]').forEach(function(i){ i.value = r.live[i.dataset.live] || ''; });
   $('#rgHeuresSansOrdre').value = (r.heuresSansOrdre === undefined || r.heuresSansOrdre === null) ? HEURES_SANS_ORDRE_DEFAUT : r.heuresSansOrdre;
   rendreTradesSupprimes();
 
@@ -6985,14 +7167,18 @@ async function decoderPartage(s){
 }
 
 // Les cles sont courtes exprès : chaque caractere compte dans la longueur du lien.
+// o.compte : 'prop' par defaut. Le profil public ne le precise jamais, donc le compte live
+// (argent reel) n'y est jamais publie.
 function construirePartage(o){
+  var compte = o.compte || 'prop', rgP = reglagesDe(compte);
   var liste = E.trades.filter(function(t){
+    if (compteDe(t) !== compte) return false;
     if (t.simule && !o.backtest) return false;
     if (o.debut !== null && t.fermeture < o.debut) return false;
     if (o.fin !== null && t.fermeture > o.fin) return false;
     return true;
   });
-  var div = o.pourcent ? (E.reglages.compte > 0 ? E.reglages.compte / 100 : 1) : 1;
+  var div = o.pourcent ? (rgP.compte > 0 ? rgP.compte / 100 : 1) : 1;
   var p = {
     v: 1,
     c: Date.now(),
@@ -7001,7 +7187,7 @@ function construirePartage(o){
     d: o.debut, f: o.fin,
     l: o.liste ? 1 : 0,
     // limites du jour, pour que la note du rapport mette de cote les memes journees
-    lim: [arrondiFin((E.reglages.perteJourMax || 0) / div), E.reglages.tradesJourMax || 0],
+    lim: [arrondiFin((rgP.perteJourMax || 0) / div), rgP.tradesJourMax || 0],
     tr: liste.map(function(t){
       var x = {
         s: t.symbole, d: t.sens === 'long' ? 1 : 0, q: t.qte,
@@ -7057,6 +7243,7 @@ function formulairePartage(){
     '<div class="avis jaunef"><b>À lire avant d\'envoyer.</b> Le lien contient lui-même tes résultats, ' +
     'il n\'y a aucun serveur et rien n\'est publié sur GitHub. En échange&nbsp;: <b>toute personne qui a le lien ' +
     'voit les données</b>, et le lien est une photo figée, il ne se mettra pas à jour quand tu traderas demain.</div>' +
+    (E.vue === 'live' ? '<div class="avis rougef"><b>Tu partages ton compte live</b>, donc ton argent réel. Pour partager tes prop firms, ferme et clique sur <b>Prop firm</b> en haut.</div>' : '') +
     '<div class="grille g2">' +
       '<label class="champ"><span>Titre du rapport</span><input id="paTitre" value="Mes résultats de trading"></label>' +
       '<label class="champ"><span>Période</span><select id="paPeriode">' +
@@ -7105,9 +7292,9 @@ function formulairePartage(){
       liste: $('#paListe').checked, plan: $('#paPlan').checked,
       etiquettes: $('#paEtq').checked, notes: $('#paNotes').checked,
       journal: $('#paJournal').checked, backtest: $('#paBacktest').checked,
-      pourcent: $('#paPourcent').checked
+      pourcent: $('#paPourcent').checked, compte: E.vue
     };
-    if (o.pourcent && !(E.reglages.compte > 0)) {
+    if (o.pourcent && !(reglagesDe(E.vue).compte > 0)) {
       toast('Renseigne la taille du compte dans Réglages pour pouvoir tout afficher en pourcentage.', 'rougef');
       return;
     }
@@ -7168,6 +7355,7 @@ async function afficherRapport(p, o){
 
   // on cache tout ce qui sert a travailler : ce mode est une consultation
   $('#nav').style.display = 'none';
+  $('#choixCompte').style.display = 'none';
   $('.entete-droite').style.display = 'none';
   $('#bandeau').style.display = 'none';
   $$('.ecran').forEach(function(x){ x.classList.remove('actif'); });
@@ -7570,6 +7758,7 @@ function brancher(){
   };
   // navigation
   $$('#nav button').forEach(function(b){ b.onclick = function(){ allerA(b.dataset.ecran); }; });
+  $$('#choixCompte button').forEach(function(b){ b.onclick = function(){ changerVue(b.dataset.compte); }; });
   $('#lienJournees').onclick = function(e){ e.preventDefault(); allerA('journees'); };
 
   // plage de dates
@@ -7708,6 +7897,15 @@ function brancher(){
       E.reglages.risqueMaxPct = parseFloat($('#rgRisque').value) || 0;
       await dbMettre('reglages', E.reglages);
       toast('Réglages enregistrés.', 'vertf');
+    };
+  });
+  $$('[data-live]').forEach(function(i){
+    i.onchange = async function(){
+      var v = parseFloat(i.value);
+      E.reglages.live[i.dataset.live] = v > 0 ? v : 0;
+      await dbMettre('reglages', E.reglages);
+      if (i.dataset.live === 'frais') await recalculer();
+      toast('Réglages du compte live enregistrés.', 'vertf');
     };
   });
   $('#btnAjoutMult').onclick = async function(){
@@ -7916,6 +8114,7 @@ async function demarrer(){
   lireSyncLocal();
   await chargerTout();
   brancher();
+  try { if (localStorage.getItem('jt_compte') === 'live') E.vue = 'live'; } catch (e) {}
   var h = (location.hash || '').replace('#', '');
   allerA(ECRANS_VALIDES.indexOf(h) >= 0 ? h : (E.fills.length || E.trades.length ? 'bord' : 'import'));
   presetComparaison('mois');
