@@ -62,7 +62,7 @@ nulle part : pour passer d'un appareil à l'autre, exporter puis importer.
 node verifier-moteur.cjs
 ```
 
-322 vérifications. Le script ne contient pas de copie de la logique : il découpe le bloc
+331 vérifications. Le script ne contient pas de copie de la logique : il découpe le bloc
 compris entre `DEBUT MOTEUR` et `FIN MOTEUR` dans `index.html` et le rejoue, donc il teste
 bien le code livré. Le même test est accessible dans la page, onglet Réglages.
 

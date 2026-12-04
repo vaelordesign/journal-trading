@@ -32,7 +32,7 @@ const M = new Function(code + `
            lirePlagesHoraires, dansPlagesHoraires, tradesApresPerteMax, analyseQualite,
            analyseJournees, resultatDe, trancheDuree, trancheTaille,
            rDuTrade, lireR, fmtR, bilanR, surEchelle, NOTE_ECHELLES, analyseBiais, sansTradesSupprimes, resultatTrade, journeeEstBE,
-           compteDe, contratIB, avecFraisLive,
+           compteDe, contratIB, avecFraisLive, tauxLe, convertirTrade,
            QUALITES, GRILLE_PORTES, GRILLE_BONUS, grilleRemplie, noteGrille, qualiteDeGrille, analyseGrille };
 `)();
 
@@ -683,6 +683,24 @@ const deux = M.regrouperEnTrades([
 ], M.MULTIPLICATEURS_DEFAUT);
 verifier('meme symbole sur les deux comptes : 2 trades distincts', deux.trades.map(t => t.compte + ' ' + t.sens + ' ' + t.net).join(', '), 'prop long 50, live short 15');
 verifier('un ancien trade sans compte est un trade de prop firm', M.compteDe({ cle: 'x' }), 'prop');
+
+titre('26. Compte live en dollars canadiens');
+const TX = { '2026-12-02': 1.42, '2026-12-03': 1.40, '2026-12-04': 1.45 };
+verifier('taux du jour', M.tauxLe(TX, '2026-12-03'), 1.40);
+verifier('fin de semaine : dernier taux publie', M.tauxLe(TX, '2026-12-06'), 1.45);
+verifier('avant le premier taux connu : le premier', M.tauxLe(TX, '2026-11-01'), 1.42);
+verifier('aucun taux : null, on reste en dollars US', M.tauxLe({}, '2026-12-03'), null);
+const tc = { net: 100, brut: 104, commission: 4, multiplicateur: 5, qte: 1, prixEntree: 7000, stopPrevu: 6990 };
+const rAvant = M.rRealise(tc);
+M.convertirTrade(tc, 1.40);
+verifier('100 $ US a 1,40 = 140 $ CA', tc.net, 140);
+verifier('le R calcule avec le stop ne bouge pas', M.rRealise(tc), rAvant);
+M.convertirTrade(tc, 1.40);
+verifier('convertir deux fois ne convertit qu une fois', tc.net, 140);
+M.convertirTrade(tc, 1.50);
+verifier('un nouveau taux repart des dollars US', tc.net, 150);
+M.convertirTrade(tc, null);
+verifier('retour aux dollars US exacts, sans trace', JSON.stringify([tc.net, tc.brut, tc.commission, tc.multiplicateur, tc.usd, tc.taux]), '[100,104,4,5,null,null]');
 
 console.log('\n' + '='.repeat(58));
 console.log(reussites + ' verifications reussies, ' + echecs + ' echec(s).');

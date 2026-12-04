@@ -879,12 +879,12 @@ svg text{font-family:inherit}
     <div class="carte">
       <h3>Compte live <span class="petit gris">Interactive Brokers</span></h3>
       <div class="grille g4">
-        <label class="champ"><span>Taille du compte ($)</span><input type="number" id="rlCompte" data-live="compte" step="100" min="0"></label>
-        <label class="champ"><span>Perte quotidienne max ($)</span><input type="number" id="rlPerteJour" data-live="perteJourMax" step="25" min="0"></label>
+        <label class="champ"><span>Taille du compte ($ CA)</span><input type="number" id="rlCompte" data-live="compte" step="100" min="0"></label>
+        <label class="champ"><span>Perte quotidienne max ($ CA)</span><input type="number" id="rlPerteJour" data-live="perteJourMax" step="25" min="0"></label>
         <label class="champ"><span>Trades max par jour</span><input type="number" id="rlTradesJour" data-live="tradesJourMax" step="1" min="0"></label>
         <label class="champ"><span>Risque max par trade (%)</span><input type="number" id="rlRisque" data-live="risqueMaxPct" step="0.1" min="0"></label>
       </div>
-      <label class="champ" style="margin:0;max-width:420px"><span>Frais par contrat et par côté ($)</span><input type="number" id="rlFrais" data-live="frais" step="0.01" min="0"></label>
+      <label class="champ" style="margin:0;max-width:420px"><span>Frais par contrat et par côté ($ US)</span><input type="number" id="rlFrais" data-live="frais" step="0.01" min="0"></label>
       <div class="petit gris">Le fichier d'Interactive Brokers ne contient pas les frais. Prends le montant sur ton relevé&nbsp;: les frais totaux d'un trade de 1 contrat, divisés par 2 (l'entrée et la sortie). Il s'applique à tous tes trades live.</div>
     </div>
 
@@ -1219,6 +1219,28 @@ function avecFraisLive(fills, frais){
   return (fills || []).map(function(f){
     return compteDe(f) === 'live' && !f.commission ? Object.assign({}, f, { commission: f.qte * frais }) : f;
   });
+}
+
+/* Le compte live s'affiche en dollars canadiens, les prop firms restent en dollars US.
+   taux = { 'AAAA-MM-JJ': dollars canadiens pour 1 $ US } (Banque du Canada, jours ouvrables) :
+   un jour sans taux prend le dernier publie avant lui. */
+function tauxLe(taux, cle){
+  var jours = Object.keys(taux || {}).sort(), t = jours.length ? taux[jours[0]] : null;
+  jours.forEach(function(j){ if (j <= cle) t = taux[j]; });
+  return t;
+}
+// Convertit un trade en place, au taux donne (null = dollars US). Les montants d'origine
+// restent dans t.usd : refaire la conversion part toujours d'eux, jamais du resultat.
+// Le multiplicateur suit, sinon le R calcule avec le stop melangerait les deux monnaies.
+function convertirTrade(t, taux){
+  if (t.usd) { Object.assign(t, t.usd); delete t.usd; delete t.taux; }
+  if (!taux) return t;
+  t.usd = { net: t.net, brut: t.brut, commission: t.commission, multiplicateur: t.multiplicateur };
+  t.taux = taux;
+  ['net', 'brut', 'commission', 'multiplicateur'].forEach(function(k){
+    if (typeof t[k] === 'number') t[k] = arrondiFin(t[k] * taux);
+  });
+  return t;
 }
 
 // ---------- lecture du CSV ----------
@@ -3454,9 +3476,47 @@ function enrichirTrades(){
     } else {
       t.playbookRegles = null;
     }
+    convertirTrade(t, compteDe(t) === 'live' ? tauxLe(TAUX.valeurs, cleJour(t.fermeture)) : null);
   });
   E.trades.sort(function(a, b){ return b.fermeture - a.fermeture; });
+  majTaux();
 }
+
+/* Le taux US -> CA de la Banque du Canada, gardé sur cet appareil et relu au plus toutes
+   les 6 heures. Rien n'est demande tant qu'il n'y a pas de trade live, et la demande ne
+   contient qu'une date. Sans reseau et sans taux garde, le live reste en dollars US et le dit. */
+var TAUX = { valeurs: {}, lu: 0, depuis: '9999', echec: 0, promesse: null };
+try { Object.assign(TAUX, JSON.parse(localStorage.getItem('jt_taux_usdcad') || '{}'), { promesse: null }); } catch (e) {}
+function majTaux(){
+  var live = E.trades.filter(function(t){ return compteDe(t) === 'live'; });
+  if (!live.length || TAUX.promesse) return TAUX.promesse;
+  if (Date.now() - TAUX.echec < 300000) return null;   // apres un echec, on attend 5 minutes
+  var premier = Math.min.apply(null, live.map(function(t){ return t.fermeture; }));
+  // 10 jours de marge : il y a toujours un taux publie avant le premier trade
+  var depuis = cleJour(premier - 10 * 86400000);
+  if (Date.now() - TAUX.lu < 6 * 3600000 && depuis >= TAUX.depuis) return null;
+  TAUX.promesse = (async function(){
+    try {
+      var rep = await fetch('https://www.bankofcanada.ca/valet/observations/FXUSDCAD/json?start_date=' + depuis,
+        { signal: AbortSignal.timeout(8000) });
+      var valeurs = {};
+      (await rep.json()).observations.forEach(function(o){
+        var v = parseFloat(o.FXUSDCAD && o.FXUSDCAD.v);
+        if (v > 0) valeurs[o.d] = v;
+      });
+      if (!Object.keys(valeurs).length) throw new Error('aucun taux');
+      TAUX.valeurs = valeurs; TAUX.depuis = depuis; TAUX.lu = Date.now();
+      try { localStorage.setItem('jt_taux_usdcad', JSON.stringify({ valeurs: valeurs, lu: Date.now(), depuis: depuis })); } catch (e) {}
+    } catch (e) { TAUX.echec = Date.now(); }   // hors ligne : on garde les taux deja connus
+    TAUX.promesse = null;
+    enrichirTrades();
+    if (E.vue === 'live' && ECRANS_PAR_COMPTE[E.ecran]) rendre();
+    else if (E.ecran === 'journal' && $('#journalResultat').innerHTML) peindreResultatJournee();
+  })();
+  return TAUX.promesse;
+}
+// « CA » ou « US » a coller apres un montant du live, la ou les deux comptes se cotoient
+function deviseDe(t){ return compteDe(t) === 'live' ? (t.usd ? ' CA' : ' US') : ''; }
 
 function tradeParCle(cle){
   for (var i = 0; i < E.trades.length; i++) if (E.trades[i].cle === cle) return E.trades[i];
@@ -3519,8 +3579,12 @@ function peindreVue(){
   r.hidden = !(E.vue === 'live' && ECRANS_PAR_COMPTE[E.ecran]);
   if (r.hidden) return;
   var nb = tousLesTradesReels('live').length;
-  r.innerHTML = '<b>Compte live.</b> ' + (nb
-    ? 'Tout ce que tu vois ici vient seulement de ton compte live. Tes prop firms sont derrière le bouton <b>Prop firm</b>, en haut.' +
+  var dernier = tauxLe(TAUX.valeurs, cleJour(Date.now()));
+  r.innerHTML = '<b>Compte live' + (dernier ? ', en dollars canadiens' : '') + '.</b> ' + (nb
+    ? (dernier
+        ? 'Chaque trade est converti au taux de la Banque du Canada de son jour (le dernier : 1 $ US = ' + fmtNombre(dernier, 4) + ' $).'
+        : 'Taux de change introuvable pour l\'instant (pas de réseau ?), les montants sont en <b>dollars US</b>.') +
+      ' Tes prop firms sont derrière le bouton <b>Prop firm</b>, en haut.' +
       (E.reglages.live.frais > 0 ? '' : ' Le profit est affiché <b>avant frais</b> : Interactive Brokers ne les met pas dans le fichier, écris-les une fois dans <b>Réglages</b>, carte Compte live.')
     : 'Aucun trade pour l\'instant. Glisse ton fichier <b>interactive-brokers-orders-filled</b> dans l\'écran Import, il arrivera ici tout seul.');
 }
@@ -3786,7 +3850,7 @@ function rendreBord(){
         return '<tr><td>' + ech(o.symbole) + '</td><td class="' + (o.sens === 'long' ? 'vert' : 'rouge') + '">' +
           (o.sens === 'long' ? 'Long' : 'Short') + '</td><td class="num">' + fmtNombre(o.qte, 0) + '</td>' +
           '<td class="num">' + prix(o.prixEntree) + '</td><td class="gris">' + fmtDate(o.ouverture) + '</td>' +
-          '<td class="num ' + cls(o.brutRealise) + '">' + fmtArgent(o.brutRealise) + '</td></tr>';
+          '<td class="num ' + cls(o.brutRealise) + '">' + fmtArgent(o.brutRealise * ((compteDe(o) === 'live' && tauxLe(TAUX.valeurs, cleJour(Date.now()))) || 1)) + '</td></tr>';
       }).join('') + '</tbody></table></div>';
   }
 
@@ -4187,7 +4251,7 @@ function ligneTrade(compact, t){
     '<td class="num">' + fmtNombre(t.qte, 0) + '</td>' +
     '<td class="num">' + prix(t.prixEntree) + '</td>' +
     '<td class="num">' + prix(t.prixSortie) + '</td>' +
-    '<td class="num gras ' + cls(t.net) + '">' + signe(t.net) + '</td>' +
+    '<td class="num gras ' + cls(t.net) + '">' + signe(t.net) + (E.ecran === 'journal' ? deviseDe(t) : '') + '</td>' +
     '<td class="num gris">' + fmtDuree(t.duree) + '</td>' +
     '<td class="num ' + (r === null ? 'gris' : cls(r)) + '">' + (r === null ? '--' : fmtR(r)) + '</td>' +
     (compact ? '' :
@@ -4285,7 +4349,8 @@ async function ouvrirTrade(cle){
         ligneInfo('Points gagnés', fmtNombre((t.sens === 'long' ? 1 : -1) * ((t.prixSortie || 0) - (t.prixEntree || 0)), 2)) +
         ligneInfo('Profit brut', '<span class="' + cls(t.brut) + '">' + signe(t.brut) + '</span>') +
         ligneInfo('Commissions', '<span class="rouge">' + fmtArgent(-t.commission) + '</span>') +
-        ligneInfo('Profit net', '<b class="' + cls(t.net) + '">' + signe(t.net) + '</b>') +
+        ligneInfo('Profit net', '<b class="' + cls(t.net) + '">' + signe(t.net) + deviseDe(t) + '</b>' +
+          (t.usd ? ' <span class="gris mini">(' + signe(t.usd.net) + ' US à ' + fmtNombre(t.taux, 4) + ')</span>' : '')) +
         ligneInfo('Ouverture', fmtDate(t.ouverture)) +
         ligneInfo('Fermeture', fmtDate(t.fermeture)) +
         ligneInfo('Durée', fmtDuree(t.duree)) +
@@ -4604,6 +4669,7 @@ async function deplacerTrade(t, compte){
 function nettoyerPourDb(t){
   var c = Object.assign({}, t);
   delete c.playbookRegles;
+  convertirTrade(c, null);   // la base garde toujours les dollars US d'origine
   return c;
 }
 /* Une photo de telephone pese 3 a 8 Mo. Stockee telle quelle, elle gonfle d'autant
@@ -4807,11 +4873,12 @@ function formulaireTrade(simuleParDefaut){
     $('#ntApercu').className = 'avis ' + (net >= 0 ? 'vertf' : 'rougef');
     $('#ntApercu').innerHTML = '<b>' + sym + '</b> a ' + fmtArgent(info.mult, 2) + ' le point &middot; ' +
       fmtNombre(pts, 2) + ' point(s) x ' + fmtNombre(qte, 0) + ' x ' + fmtArgent(info.mult, 2) + ' = ' +
-      signe(brut) + ' brut, commissions ' + fmtArgent(-comm) + ', <b>net ' + signe(net) + '</b>';
+      signe(brut) + ' brut, commissions ' + fmtArgent(-comm) + ', <b>net ' + signe(net) + '</b>' +
+      ($('#ntCompte').value === 'live' ? ' <span class="gris">(en dollars US, converti ensuite en dollars canadiens)</span>' : '');
     return { sym: sym, info: info, sens: sens, qte: qte, e: e, s: s, comm: comm, brut: brut, net: net, pts: pts };
   }
   apercu();
-  ['ntSym', 'ntSens', 'ntQte', 'ntEntree', 'ntSortie', 'ntComm'].forEach(function(id){
+  ['ntSym', 'ntSens', 'ntQte', 'ntEntree', 'ntSortie', 'ntComm', 'ntCompte'].forEach(function(id){
     $('#' + id, m).oninput = apercu;
     $('#' + id, m).onchange = apercu;
   });
@@ -5673,7 +5740,7 @@ function peindreResultatJournee(){
     var infra = joursEnInfraction(s, reglagesDe(c), duJour);
     var br = bilanR(duJour);
     var bMois = bilanR(tradesDuMois(jMois.getFullYear(), jMois.getMonth(), c));
-    return (titres ? '<h4 style="margin-top:' + (i ? 16 : 0) + 'px">' + NOMS_COMPTES[c] + '</h4>' : '') +
+    return (titres ? '<h4 style="margin-top:' + (i ? 16 : 0) + 'px">' + NOMS_COMPTES[c] + (c === 'live' && duJour.length ? ', en $' + deviseDe(duJour[0]) : '') + '</h4>' : '') +
     '<div class="grille g2">' +
       chiffre('Profit du jour', duJour.length ? signe(s.net) : '--', duJour.length + ' trade(s)', cls(s.net)) +
       chiffre('Gagnants / perdants', duJour.length ? (s.nbG + ' / ' + s.nbP) : '--',
@@ -5760,7 +5827,7 @@ async function majListeJournees(){
       '<div class="d">' + (extrait ? ech(extrait) + (extrait.length >= 110 ? '...' : '') : '<i>pas de texte</i>') + '</div></div>' +
       (parJour[c] ? '<div class="puce a nowrap">&#128247; ' + parJour[c] + '</div>' : '') +
       pastilleDiscipline(j.discipline, 'discipline ' + j.discipline + '/10') +
-      (netLive === null ? '' : '<div class="nowrap"><span class="puce j">live</span> <span class="gras ' + cls(netLive) + '">' + signe(netLive, 0) + '</span></div>') +
+      (netLive === null ? '' : '<div class="nowrap"><span class="puce j">live</span> <span class="gras ' + cls(netLive) + '">' + signe(netLive, 0) + deviseDe(statsLive.jours[c].trades[0]) + '</span></div>') +
       '<div class="' + cls(net) + ' gras nowrap">' + (net === null ? '' : signe(net, 0)) + '</div></div>';
   }).join('') + '</div>' : '<div class="petit gris">Aucune journée écrite pour l\'instant.</div>';
   $$('#journalListe [data-jr]').forEach(function(d){
@@ -5914,7 +5981,7 @@ function rendreCarteDiscipline(cle, jourStats){
             '<span class="gris">' + fmtHeureCourte(t.ouverture) + '</span> &middot; ' + ech(t.symbole) + ' ' +
             (t.sens === 'long' ? 'Long' : 'Short') + ' ' + fmtNombre(t.qte, 0) +
             (compteDe(t) === 'live' ? ' <span class="puce j">live</span>' : '') +
-            ' &middot; <b class="' + cls(t.net) + '">' + signe(t.net, 0) + '</b></div>' +
+            ' &middot; <b class="' + cls(t.net) + '">' + signe(t.net, 0) + deviseDe(t) + '</b></div>' +
           '<div class="echelle5 q6">' + boutonsQualite(t.qualite) + '</div>' +
           '<div class="saisie-r"><input data-r autocomplete="off" placeholder="R" title="Ton résultat en R" value="' + rPourSaisie(t.rManuel) + '">' +
             '<button type="button" data-rv="-1" title="stop touché">-1</button><button type="button" data-rv="0" title="break-even">0</button>' +
@@ -7182,7 +7249,7 @@ function construirePartage(o){
   var p = {
     v: 1,
     c: Date.now(),
-    t: o.titre || 'Résultats de trading',
+    t: (o.titre || 'Résultats de trading') + (liste.length && liste[0].usd && !o.pourcent ? ' (en $ CA)' : ''),
     u: o.pourcent ? '%' : '$',
     d: o.debut, f: o.fin,
     l: o.liste ? 1 : 0,
@@ -8113,6 +8180,10 @@ async function demarrer(){
   }
   lireSyncLocal();
   await chargerTout();
+  // premiere fois sur cet appareil : on laisse 2 s au taux pour ne pas afficher le live en US puis en CA
+  if (TAUX.promesse && !Object.keys(TAUX.valeurs).length) {
+    await Promise.race([TAUX.promesse, new Promise(function(r){ setTimeout(r, 2000); })]);
+  }
   brancher();
   try { if (localStorage.getItem('jt_compte') === 'live') E.vue = 'live'; } catch (e) {}
   var h = (location.hash || '').replace('#', '');

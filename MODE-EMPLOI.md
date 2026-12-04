@@ -74,6 +74,9 @@ deux comptes ne s'additionne jamais. Quand tu es sur le live, l'en-tête est sou
 - Le **Journal quotidien** est commun aux deux : tes trades live y portent une pastille « live » et
   chaque compte a son propre résultat du jour.
 - Le compte live a ses propres limites de risque, dans **Réglages**.
+- Le compte live est en **dollars canadiens** : chaque trade est converti au taux de la Banque du
+  Canada de son jour. Les prop firms restent en dollars US. Les frais s'écrivent en dollars US,
+  comme sur ton relevé.
 - Un trade rangé dans le mauvais compte se déplace depuis sa fenêtre, ligne **Compte**.
 - Ton **profil public** ne contient que tes prop firms, jamais le compte live.
 
@@ -394,7 +397,7 @@ et la définition de chaque critère.
 
 ## 7. Vérifier que le calcul est juste
 
-Le calcul est couvert par 322 vérifications automatiques. Si tu as Node installé, dans ce
+Le calcul est couvert par 331 vérifications automatiques. Si tu as Node installé, dans ce
 dossier :
 
 ```bash
