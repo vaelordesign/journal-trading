@@ -170,7 +170,8 @@ que l'entrée. Avant, cette position restait « ouverte » et se mélangeait à 
 suivants (le 19 octobre, 3 contrats du 16 ont faussé tous les trades du 18 et du 19). Maintenant,
 une position sans aucun ordre pendant plus de 6 heures est **mise de côté** : une alerte jaune
 en haut du tableau de bord la signale, elle ne compte nulle part, et tes trades suivants restent
-justes. Pour la compléter, exporte de nouveau cette journée dans Tradovate (Orders, Filled, à la
+justes. Exception : un Stop Loss ou un Take Profit qui ferme la position compte toujours comme sa
+sortie, même après plus de 6 heures (trade tenu la nuit). Pour la compléter, exporte de nouveau cette journée dans Tradovate (Orders, Filled, à la
 bonne date) et importe le fichier : elle redevient un trade normal. Le délai se change dans
 **Réglages**, carte Compte et risque (0 = jamais, si tu gardes des positions d'un jour à l'autre).
 
@@ -397,7 +398,7 @@ et la définition de chaque critère.
 
 ## 7. Vérifier que le calcul est juste
 
-Le calcul est couvert par 331 vérifications automatiques. Si tu as Node installé, dans ce
+Le calcul est couvert par 336 vérifications automatiques. Si tu as Node installé, dans ce
 dossier :
 
 ```bash

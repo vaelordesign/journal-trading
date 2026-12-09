@@ -702,6 +702,31 @@ verifier('un nouveau taux repart des dollars US', tc.net, 150);
 M.convertirTrade(tc, null);
 verifier('retour aux dollars US exacts, sans trace', JSON.stringify([tc.net, tc.brut, tc.commission, tc.multiplicateur, tc.usd, tc.taux]), '[100,104,4,5,null,null]');
 
+titre('27. Trade tenu plus de 6 h puis sorti par son Stop Loss');
+const nuit = M.lireFillsDepuisCSV(
+`Symbol,Side,Type,Qty,Remaining Qty,Filled Qty,Limit Price,Stop Price,Take Profit,Stop Loss,Avg Fill Price,Status,Update Time,Order ID,Expiry,Expiry Time
+MNQZ6,Sell,Stop Loss,2,,,,26696.25,,,,Cancelled,2026-12-09 09:34:32,900,Day,
+MNQZ6,Buy,Limit,2,0,2,26695.25,,,,26695.25,Filled,2026-12-09 09:33:28,895,Day,
+MNQZ6,Sell,Take Profit,2,0,2,26765,,,,26765,Filled,2026-12-09 09:34:32,898,Day,
+MNQZ6,Sell,Limit,1,0,1,26507.5,,,,26507.5,Filled,2026-12-09 02:28:58,858,Day,
+MNQZ6,Buy,Take Profit,1,,,26097.75,,,,,Cancelled,2026-12-09 08:44:30,861,Day,
+MNQZ6,Buy,Stop Loss,1,0,1,,26646.25,,,26646.25,Filled,2026-12-09 08:44:30,863,Day,`, M.MULTIPLICATEURS_DEFAUT);
+const gn = M.regrouperEnTrades(nuit.fills, M.MULTIPLICATEURS_DEFAUT);
+verifier('short de 02:28 stoppe a 08:44 + long de 09:33 : 2 trades', gn.trades.map(t => t.sens + ' ' + t.qte + ' ' + t.net).join(', '), 'short 1 -277.5, long 2 279');
+verifier('rien de mis de cote, rien d ouvert', gn.incomplets.length + ' ' + gn.ouvertes.length, '0 0');
+const fb = (id, sens, type, qte, jour, heure) => ({ id, symbole: 'MNQ', symboleBrut: 'MNQZ6', sens, type, qte, prix: 100, commission: 0, temps: new Date(jour + 'T' + heure).getTime() });
+verifier('une entree Limit deux jours apres reste un nouveau trade', M.regrouperEnTrades([
+  fb('a', 'Buy', 'Limit', 2, '2026-10-16', '10:00:00'), fb('b', 'Sell', 'Limit', 2, '2026-10-18', '10:00:00')
+], M.MULTIPLICATEURS_DEFAUT).incomplets.length, 1);
+const meme = M.regrouperEnTrades([
+  { id: 'ib-99', symbole: 'MES', symboleBrut: 'MES', sens: 'Buy', type: 'Stop Loss', qte: 1, prix: 7247, commission: 0, temps: 1000, compte: 'live' },
+  { id: 'ib-100', symbole: 'MES', symboleBrut: 'MES', sens: 'Sell', type: 'Limit', qte: 1, prix: 7248, commission: 0, temps: 1000, compte: 'live' }
+], M.MULTIPLICATEURS_DEFAUT);
+verifier('entree et Stop Loss a la meme seconde : l entree d abord', meme.trades.map(t => t.compte + ' ' + t.sens + ' ' + t.net).join(), 'live short 5');
+verifier('un Stop Loss plus gros que la position n est pas sa sortie', M.regrouperEnTrades([
+  fb('a', 'Buy', 'Limit', 1, '2026-10-16', '10:00:00'), fb('b', 'Sell', 'Stop Loss', 2, '2026-10-18', '10:00:00')
+], M.MULTIPLICATEURS_DEFAUT).incomplets.length, 1);
+
 console.log('\n' + '='.repeat(58));
 console.log(reussites + ' verifications reussies, ' + echecs + ' echec(s).');
 console.log('='.repeat(58));

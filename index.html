@@ -1427,8 +1427,14 @@ function regrouperEnTrades(fills, table, o){
   var ecartMax = heures > 0 ? heures * 3600000 : 0;
   var incomplets = [];
   var liste = (fills || []).slice().sort(function(a, b){
-    return (a.temps - b.temps) || String(a.id).localeCompare(String(b.id));
+    // a la meme seconde, l'entree passe avant son Stop Loss / Take Profit (Interactive
+    // Brokers donne souvent la meme heure aux deux)
+    return (a.temps - b.temps) || (estSortieBracket(a) - estSortieBracket(b)) || String(a.id).localeCompare(String(b.id));
   });
+  function estSortieBracket(f){
+    var ty = normaliserTexte(f.type);
+    return (ty.indexOf('stoploss') >= 0 || ty.indexOf('takeprofit') >= 0) ? 1 : 0;
+  }
   var positions = {};   // compte + racine du symbole -> position en cours (jamais melangees entre comptes)
   var trades = [];
   var clesVues = {};
@@ -1490,7 +1496,12 @@ function regrouperEnTrades(fills, table, o){
     var f = liste[k];
     var kp = compteDe(f) + '|' + f.symbole;
     var p0 = positions[kp];
-    if (ecartMax && p0 && !estZero(p0.qte) && f.temps - p0.fermeture > ecartMax) {
+    // Un Stop Loss ou un Take Profit en sens contraire, pas plus gros que la position,
+    // est la sortie de cette position, meme apres plus de 6 h (trade tenu la nuit, vu le
+    // 9 dec. 2026 : short de 02:28 stoppe a 08:44, mis de cote a tort).
+    var sortieBracket = p0 && estSortieBracket(f) &&
+      ((p0.qte > 0) === (f.sens === 'Sell')) && Math.abs(f.qte) <= Math.abs(p0.qte) + EPS;
+    if (ecartMax && p0 && !estZero(p0.qte) && f.temps - p0.fermeture > ecartMax && !sortieBracket) {
       incomplets.push(versIncomplet(p0));
       delete positions[kp];
     }
