@@ -693,7 +693,7 @@ svg text{font-family:inherit}
 .jr-l{display:grid;grid-template-columns:minmax(0,1.3fr) 44px 62px minmax(0,1.5fr) 58px;gap:8px;align-items:center;padding:5px 8px;border-radius:7px}
 .jr-l>span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .jr-l.r{grid-template-columns:minmax(0,1.2fr) minmax(0,1fr) minmax(0,1fr)}
-.jr-cond-grille{display:grid;grid-template-columns:repeat(auto-fit,minmax(360px,1fr));gap:14px 22px}
+.jr-cond-grille{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(360px,100%),1fr));gap:14px 22px}
 .jr-cond-grille h4{margin-bottom:4px}
 .jr-l:not(.tete):hover{background:var(--fond3)}
 .jr-l.tete{font-size:10px;text-transform:uppercase;letter-spacing:.05em;color:var(--texte3)}
@@ -951,6 +951,37 @@ nav::-webkit-scrollbar{display:none}
 .amb-choix button[data-f="ville"]{background-image:url(img/fond-ville.jpg)}
 .amb-boite input[type=range]{padding:0;accent-color:var(--or);background:none;border:0;box-shadow:none}
 
+/* ---- le risque du jour ---- */
+.jr-risque{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+.jr-risque label{margin:0}
+.jr-risque input,.tb-risque input{width:100%}
+@media(max-width:760px){.jr-risque{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.jr-faits{display:grid;gap:6px;margin-bottom:12px;font-size:13.5px}
+.jr-faits div{display:flex;gap:10px;align-items:baseline;flex-wrap:wrap}
+.jr-faits small{flex:0 0 96px;font-size:10px;letter-spacing:.16em;text-transform:uppercase;color:var(--texte3)}
+.tb-risque{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+@media(max-width:560px){.tb-risque{grid-template-columns:minmax(0,1fr)}}
+/* ---- archives ---- */
+.ar-tete{display:flex;gap:14px 20px;align-items:flex-end;flex-wrap:wrap;margin:6px 0 12px}
+.ar-tete h1{margin:6px 0 0}
+.ar-outils{margin-left:auto;display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.ar-outils input{width:min(320px,100%)}
+.ar-jour{margin-bottom:14px}
+.ar-haut{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:10px}
+.ar-haut h3{font-family:var(--serif);font-size:21px;font-weight:500;margin:0}
+.ar-haut button{margin-left:auto}
+.ar-coches{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:6px}
+.ar-coches span{font-size:11.5px;padding:4px 10px;border-radius:999px;border:1px solid rgba(255,255,255,.1);color:var(--texte2)}
+.ar-jour h4{margin:16px 0 8px;color:var(--or)}
+.ar-bloc{padding:10px 14px;border-radius:12px;background:rgba(0,0,0,.32);border:1px solid rgba(255,255,255,.06);border-left:2px solid rgba(255,255,255,.14);margin-bottom:7px}
+.ar-bloc.ancien{border-left-color:var(--or-fonce)}
+.ar-bloc>span{display:block;font-size:10px;letter-spacing:.16em;text-transform:uppercase;color:var(--texte3);margin-bottom:4px}
+.ar-bloc>div{white-space:pre-wrap;overflow-wrap:anywhere;font-size:14px;line-height:1.6}
+.ar-bloc.trade{cursor:pointer}
+.ar-bloc.trade:hover{border-color:rgba(214,182,115,.4)}
+.ar-bloc.trade>div i{font-style:normal;color:var(--texte3);font-size:10px;letter-spacing:.08em;text-transform:uppercase;margin-right:8px}
+.ar-anciennes{margin-top:14px;padding-top:12px;border-top:1px dashed rgba(255,255,255,.12)}
+.ar-anciennes h4{margin-bottom:8px}
 /* ---- revue de la semaine ---- */
 .rv-hero .jr-hero-img{opacity:1;background-image:url(img/revue-semaine.jpg)}
 .rv-nav{margin-left:auto;display:flex;gap:6px;align-items:center}
@@ -1022,6 +1053,7 @@ nav::-webkit-scrollbar{display:none}
     <button data-ecran="revue">Revue de la semaine</button>
     <button data-ecran="discipline">Discipline</button>
     <button data-ecran="carnet">Carnet</button>
+    <button data-ecran="archives">Archives</button>
     <button data-ecran="comparaison">Comparaison</button>
     <button data-ecran="reglages">Réglages</button>
   </nav>
@@ -1301,6 +1333,10 @@ nav::-webkit-scrollbar{display:none}
         </div>
       </div>
       <div class="carte jr-carte" id="carteMatin"></div>
+      <div class="carte jr-carte" id="jrCarteRisque">
+        <div class="jr-entete"><span class="jr-ico">4</span><div><h3>Mon risque du jour</h3><div class="petit gris">Décidé avant l'ouverture, pendant que j'ai la tête froide.</div></div></div>
+        <div class="jr-risque" id="jrRisque"></div>
+      </div>
     </div>
 
     <!-- ============ PENDANT ============ -->
@@ -1351,6 +1387,17 @@ nav::-webkit-scrollbar{display:none}
           <span class="petit gris">tout s'enregistre aussi tout seul</span>
         </div>
       </div>
+      <div class="carte jr-carte" id="jrCarteRisqueApres">
+        <div class="jr-entete"><span class="jr-ico">2</span><div><h3>Ma gestion du risque</h3><div class="petit gris">Ce que j'avais décidé ce matin, et ce que j'ai fait.</div></div></div>
+        <div id="jrRisqueFaits"></div>
+        <div class="ligne-choix">
+          <span>J'ai respecté mon risque</span>
+          <div class="choix-boutons" id="jrRisqueTenu">
+            <button data-v="juste">Oui</button><button data-v="partiel">En partie</button><button data-v="faux">Non</button>
+          </div>
+        </div>
+        <textarea id="jrRisqueTexte" rows="4" placeholder="Comment j'ai géré mon risque : la taille que j'ai vraiment prise, où j'ai mis mon stop, si je l'ai déplacé, si j'ai pris des partiels, si je me suis arrêté quand il le fallait."></textarea>
+      </div>
       <div class="carte jr-carte" id="carteDiscipline"></div>
     </div>
 
@@ -1386,6 +1433,19 @@ nav::-webkit-scrollbar{display:none}
       </div>
     </div>
     <div id="rvCorps"></div>
+  </section>
+
+  <!-- ============ ARCHIVES : tout ce qui a ete ecrit ============ -->
+  <section class="ecran" id="ec-archives">
+    <div class="ar-tete">
+      <div><span class="jr-kicker">Archives</span><h1>Tout ce que j'ai écrit</h1></div>
+      <div class="ar-outils">
+        <input id="arRech" type="search" placeholder="Chercher un mot : FVG, peur, CPI..." autocomplete="off">
+        <button class="pt" id="arTelecharger">Télécharger en fichier texte</button>
+      </div>
+    </div>
+    <div class="petit" id="arInfo" style="margin-bottom:14px"></div>
+    <div id="arListe"></div>
   </section>
 
   <!-- ============ DISCIPLINE (analyse) ============ -->
@@ -3301,7 +3361,8 @@ var ROUTINE_AVANT = [
   { cle: 'pret', nom: 'Installé 15 min avant l\'ouverture' }
 ];
 var TEXTES_JOUR = ['biais', 'nuit', 'liquidite', 'niveaux', 'annonces', 'invalidation', 'scenarioA', 'scenarioB',
-                   'bilan', 'avantTexte', 'conditionsTexte', 'penseesSeance', 'lecon', 'emoAvantTexte', 'emoApresTexte'];
+                   'bilan', 'avantTexte', 'conditionsTexte', 'penseesSeance', 'lecon', 'emoAvantTexte', 'emoApresTexte',
+                   'taille', 'risqueTrade', 'stopJour', 'tradesMax', 'risqueTexte'];
 function texteRempli(v){ return typeof v === 'string' && v.trim() !== ''; }
 function listeRemplie(v){ return Array.isArray(v) && v.length > 0; }
 function nbConditions(j){
@@ -3311,7 +3372,7 @@ function nbConditions(j){
 // vrai des qu'une journee porte quoi que ce soit : texte, choix, note, routine...
 function jourJournalise(j){
   if (!j) return false;
-  if (j.biaisSens || j.biaisJuste || j.mmxmJour) return true;
+  if (j.biaisSens || j.biaisJuste || j.mmxmJour || j.risqueTenu) return true;
   if (TEXTES_JOUR.some(function(k){ return texteRempli(j[k]); })) return true;
   if (listeRemplie(j.avant) || listeRemplie(j.emoAvant) || listeRemplie(j.emoApres)) return true;
   if (nbConditions(j)) return true;
@@ -3332,6 +3393,8 @@ function completionJournal(j, trades){
     { cle: 'biais', phase: 'avant', nom: 'Mon biais du jour (haussier, baissier, neutre)', fait: !!j.biaisSens },
     { cle: 'plan', phase: 'avant', nom: 'Mon biais, écrit avec mes mots',
       fait: ['biais', 'nuit', 'liquidite', 'niveaux', 'annonces', 'invalidation', 'scenarioA', 'scenarioB'].some(function(k){ return texteRempli(j[k]); }) },
+    { cle: 'risque', phase: 'avant', nom: 'Mon risque du jour (contrats, risque par trade)',
+      fait: ['taille', 'risqueTrade', 'stopJour', 'tradesMax'].some(function(k){ return texteRempli(j[k]); }) },
     { cle: 'conditions', phase: 'pendant', nom: 'Les conditions de marché', fait: nbConditions(j) >= 3 }
   ];
   if (ts.length) {
@@ -3345,6 +3408,7 @@ function completionJournal(j, trades){
   e.push({ cle: 'bilan', phase: 'apres', nom: 'Le résumé de ma séance', fait: texteRempli(j.bilan) });
   if (j.biaisSens) e.push({ cle: 'biaisJuste', phase: 'apres', nom: 'Mon biais était-il juste', fait: !!j.biaisJuste });
   e.push({ cle: 'emoApres', phase: 'apres', nom: 'Mes émotions après la séance', fait: listeRemplie(j.emoApres) || texteRempli(j.emoApresTexte) });
+  e.push({ cle: 'risqueGestion', phase: 'apres', nom: 'Comment j\'ai géré mon risque', fait: !!j.risqueTenu || texteRempli(j.risqueTexte) });
   e.push({ cle: 'discipline', phase: 'apres', nom: 'Ma note de discipline', fait: j.discipline >= 1 });
   e.push({ cle: 'lecon', phase: 'apres', nom: 'La leçon du jour', fait: texteRempli(j.lecon) });
   var fait = e.filter(function(x){ return x.fait; }).length;
@@ -3418,6 +3482,8 @@ function analyseJournal(trades, jours){
       return ligneJours(x, lj.filter(function(j){ return j.conditions && j.conditions[c.cle] === x.cle; }));
     }) };
   });
+  res.risque = [{ cle: 'juste', nom: 'Risque respecté', ton: 'h' }, { cle: 'partiel', nom: 'Respecté en partie', ton: 'm' }, { cle: 'faux', nom: 'Risque pas respecté', ton: 'b' }]
+    .map(function(x){ return ligneJours(x, lj.filter(function(j){ return j.risqueTenu === x.cle; })); });
   res.emoAvant = EMOTIONS.map(function(x){ return ligneJours(x, lj.filter(contient('emoAvant', x.cle))); });
   res.emoApres = EMOTIONS.map(function(x){ return ligneJours(x, lj.filter(contient('emoApres', x.cle))); });
   var avecRoutine = lj.filter(function(j){ return listeRemplie(j.avant); });
@@ -3538,6 +3604,7 @@ function revueSemaine(trades, jours, lundi){
     return { cle: c, net: sj ? sj.net : 0, nb: sj ? sj.nb : 0, r: b.parJour[c] ? arrondiFin(b.parJour[c].total) : null,
              discipline: j && j.discipline >= 1 ? j.discipline : null, ecrit: jourJournalise(j),
              biaisSens: (j && j.biaisSens) || null, biaisJuste: (j && j.biaisJuste) || null,
+             risqueTenu: (j && j.risqueTenu) || null,
              lecon: j && texteRempli(j.lecon) ? j.lecon.trim() : '' };
   });
   var semaine = lignes.slice(0, 5).concat(lignes.slice(5).filter(function(l){ return l.nb || l.ecrit; }));
@@ -3556,6 +3623,8 @@ function revueSemaine(trades, jours, lundi){
   var notes = lignes.filter(function(l){ return l.discipline !== null; }).map(function(l){ return l.discipline; });
   var biais = { juste: 0, partiel: 0, faux: 0 };
   lignes.forEach(function(l){ if (l.biaisJuste && biais[l.biaisJuste] !== undefined) biais[l.biaisJuste]++; });
+  var risque = { juste: 0, partiel: 0, faux: 0 };
+  lignes.forEach(function(l){ if (l.risqueTenu && risque[l.risqueTenu] !== undefined) risque[l.risqueTenu]++; });
   var meilleur = null, pire = null;
   ts.forEach(function(t){
     if (!meilleur || t.net > meilleur.net) meilleur = t;
@@ -3567,6 +3636,7 @@ function revueSemaine(trades, jours, lundi){
     nbJoursTrades: lignes.filter(function(l){ return l.nb; }).length,
     discipline: moyenneDe(notes),
     biais: biais,
+    risque: risque,
     erreurs: Object.keys(erreurs).map(function(e){ return { nom: e, nb: erreurs[e] }; })
       .sort(function(a, x){ return x.nb - a.nb || a.nom.localeCompare(x.nom); }),
     emotions: EMOTIONS.filter(function(e){ return emotions[e.cle]; }).map(function(e){
@@ -3575,6 +3645,64 @@ function revueSemaine(trades, jours, lundi){
     lecons: lignes.filter(function(l){ return l.lecon; }).map(function(l){ return { cle: l.cle, texte: l.lecon }; }),
     meilleur: meilleur, pire: ts.length > 1 ? pire : null
   };
+}
+
+/* ---------- LE RISQUE DU JOUR ----------
+   Avant la seance : le plan (contrats, risque par trade, arret de la journee, trades maximum).
+   Apres : l'a-t-il respecte (risqueTenu : juste / partiel / faux) et comment il l'a gere
+   (risqueTexte). faitsRisque donne ce que les trades du jour disent, pour comparer au plan. */
+var NOMS_RISQUE = { juste: 'respecté', partiel: 'respecté en partie', faux: 'pas respecté' };
+function faitsRisque(trades){
+  var ts = (trades || []).slice().sort(function(a, b){ return (a.fermeture || 0) - (b.fermeture || 0); });
+  var net = 0, pire = null, contrats = 0, suite = 0, suiteMax = 0;
+  ts.forEach(function(t){
+    var n = Number(t.net) || 0, q = Math.abs(Number(t.qte) || 0);
+    net += n;
+    if (q > contrats) contrats = q;
+    if (n < 0) { suite++; if (pire === null || n < pire) pire = n; } else suite = 0;
+    if (suite > suiteMax) suiteMax = suite;
+  });
+  return { nb: ts.length, contratsMax: contrats, pirePerte: pire, net: arrondiFin(net), pertesDaffilee: suiteMax };
+}
+
+/* ---------- ARCHIVES : tout le texte d'une journee ----------
+   Chaque case de texte qu'une journee peut porter, les anciennes comprises (les cases du
+   matin d'avant le 10 dec. 2026). Un champ de texte inconnu n'est jamais cache : il sort
+   sous « Autres notes » avec son nom. Sert a l'ecran Archives, qui ne fait que lire. */
+var TITRES_JOUR = [
+  ['avant', 'avantTexte', 'Avant la séance'],
+  ['avant', 'emoAvantTexte', 'Ce que je ressentais avant'],
+  ['avant', 'biais', 'Mon biais'],
+  ['avant', 'nuit', 'Ce que le prix a fait cette nuit'],
+  ['avant', 'liquidite', 'La liquidité visée'],
+  ['avant', 'niveaux', 'Mes niveaux clés'],
+  ['avant', 'annonces', 'Les annonces du jour'],
+  ['avant', 'invalidation', 'Ce qui annule mon biais'],
+  ['avant', 'scenarioA', 'Scénario A : avec mon biais'],
+  ['avant', 'scenarioB', 'Scénario B : si je me trompe'],
+  ['avant', 'taille', 'Contrats'],
+  ['avant', 'risqueTrade', 'Risque par trade'],
+  ['avant', 'stopJour', 'J\'arrête la journée à'],
+  ['avant', 'tradesMax', 'Trades maximum'],
+  ['avant', 'heures', 'Mes heures ce jour-là'],
+  ['pendant', 'conditionsTexte', 'Ce que le marché a fait'],
+  ['pendant', 'penseesSeance', 'Mes pensées pendant la séance'],
+  ['apres', 'bilan', 'Résumé de ma séance'],
+  ['apres', 'risqueTexte', 'Comment j\'ai géré mon risque'],
+  ['apres', 'emoApresTexte', 'Ce que je ressentais après'],
+  ['apres', 'lecon', 'La leçon du jour']
+];
+function textesDuJour(j){
+  if (!j) return [];
+  var l = [], vus = { date: 1, biaisSens: 1, biaisJuste: 1, mmxmJour: 1, mmxmPhase: 1, risqueTenu: 1 };
+  TITRES_JOUR.forEach(function(x){
+    vus[x[1]] = 1;
+    if (texteRempli(j[x[1]])) l.push({ phase: x[0], cle: x[1], titre: x[2], texte: j[x[1]].trim() });
+  });
+  Object.keys(j).forEach(function(k){
+    if (!vus[k] && texteRempli(j[k])) l.push({ phase: 'autre', cle: k, titre: k, texte: j[k].trim() });
+  });
+  return l;
 }
 
 /* ==================== FIN MOTEUR ==================== */
@@ -4034,11 +4162,14 @@ var CHAMPS_MATIN = [
     aide: 'Ce que je fais si le prix part dans l\'autre sens : je ne trade pas, ou je prends l\'inverse à telle condition.' }
 ];
 var CHAMPS_RISQUE = [
-  { k: 'taille', titre: 'Contrats', aide: 'ex. 2 MNQ' },
-  { k: 'risqueTrade', titre: 'Risque par trade', aide: 'ex. 100 $ ou 1 R' },
-  { k: 'stopJour', titre: 'J\'arrête la journée à', aide: 'ex. -500 $ ou 2 pertes' },
+  { k: 'taille', titre: 'Contrats', court: 'contrats', aide: 'ex. 2 MNQ' },
+  { k: 'risqueTrade', titre: 'Risque par trade', court: 'risque par trade', aide: 'ex. 100 $ ou 1 R' },
+  { k: 'stopJour', titre: 'J\'arrête la journée à', court: 'j\'arrête à', aide: 'ex. -500 $ ou 2 pertes' },
+  { k: 'tradesMax', titre: 'Trades maximum', court: 'trades maximum', aide: 'ex. 3' },
   { k: 'heures', titre: 'Mes heures aujourd\'hui', aide: 'ex. 9 h 30 à 11 h' }
 ];
+// les cases du risque qu'on remplit chaque matin (les heures restent une ancienne note)
+var CHAMPS_RISQUE_JOUR = CHAMPS_RISQUE.filter(function(c){ return c.k !== 'heures'; });
 
 // vrai si quelque chose est ecrit ou choisi dans le matin ou le resume de la journee
 function journalEcrit(j){
@@ -4488,7 +4619,7 @@ function joursTries(stats){
 var ECRANS_AVEC_PLAGE = { bord: 1, trades: 1, stats: 1, journees: 1, playbooks: 1, regles: 1, grille: 1, discipline: 1 };
 // Toute adresse qui n'est pas un de ces ecrans mene au profil public.
 var ECRANS_VALIDES = ['import', 'bord', 'calendrier', 'trades', 'stats', 'journees', 'playbooks',
-                      'regles', 'grille', 'journal', 'revue', 'discipline', 'carnet', 'comparaison', 'reglages'];
+                      'regles', 'grille', 'journal', 'revue', 'discipline', 'carnet', 'archives', 'comparaison', 'reglages'];
 
 // Les ecrans qui ne montrent que le compte choisi en haut. Les autres (journal quotidien,
 // carnet, import, reglages) sont communs aux deux comptes.
@@ -4562,7 +4693,7 @@ function rendre(){
   var f = {
     import: rendreImport, bord: rendreBord, calendrier: rendreCalendrier,
     trades: rendreTrades, stats: rendreStats, journees: rendreJournees, playbooks: rendrePlaybooks,
-    regles: rendreRegles, grille: rendreGrille, journal: rendreJournal, revue: rendreRevue, discipline: rendreDiscipline, carnet: rendreCarnet,
+    regles: rendreRegles, grille: rendreGrille, journal: rendreJournal, revue: rendreRevue, discipline: rendreDiscipline, carnet: rendreCarnet, archives: rendreArchives,
     comparaison: rendreComparaison, reglages: rendreReglages
   }[E.ecran];
   if (f) f();
@@ -4982,23 +5113,12 @@ function rendreGraphiquesBord(trades, s, br){
    Les memes champs que le Journal quotidien, ranges au meme endroit : ce qui est ecrit ici
    se retrouve la-bas et l'inverse. */
 var tbJourEtat = { date: null, phase: null, minuteur: null };
-// toutes les anciennes cases du matin reunies dans la seule boite « Mon biais »
-function fusionMatin(j){
-  var l = [], b = ((j && j.biais) || '').trim();
-  if (b) l.push(b);
-  CHAMPS_MATIN.slice(1).forEach(function(c){
-    var v = ((j && j[c.k]) || '').trim();
-    if (v) l.push(c.titre + ' : ' + v);
-  });
-  var r = CHAMPS_RISQUE.filter(function(c){ return ((j && j[c.k]) || '').trim(); }).map(function(c){ return c.titre + ' ' + j[c.k].trim(); });
-  if (r.length) l.push('Risque : ' + r.join(', '));
-  return l.join('\n');
-}
-// la boite unique remplace les anciennes cases : leur texte est deja dedans, on les vide
-function appliquerBiaisTexte(n, texte){
-  n.biais = texte;
-  CHAMPS_MATIN.slice(1).concat(CHAMPS_RISQUE).forEach(function(c){ if ((n[c.k] || '').trim()) n[c.k] = ''; });
-}
+// La boite « Mon biais » ne porte que le champ biais. Les anciennes cases du matin (nuit,
+// liquidite, niveaux, scenarios, risque) ne sont jamais reecrites ni videes : elles restent
+// dans la journee telles qu'elles ont ete ecrites, et s'affichent en lecture seule sous la
+// boite et dans l'ecran Archives.
+function fusionMatin(j){ return (j && j.biais) || ''; }
+function appliquerBiaisTexte(n, texte){ n.biais = texte; }
 function unionEmotions(liste, texte){
   var v = (liste || []).slice();
   detecterEmotions(texte).forEach(function(k){ if (v.indexOf(k) < 0) v.push(k); });
@@ -5049,7 +5169,10 @@ function rendreJourBord(force){
           return '<button type="button" data-v="' + q[0] + '"' + (j.biaisSens === q[0] ? ' class="on"' : '') + '><b>' + q[1] + '</b> ' + q[2] + '</button>';
         }).join('') + '</div></div>' +
       zone('tbBiais', 'Mon biais', fusionMatin(j), 'Pourquoi ce biais, la liquidité visée, mes niveaux, ce qui l\'annule, mon plan. Écris comme ça te vient.') +
-      zone('tbEmoAvant', 'Ce que je ressens', j.emoAvantTexte, 'Avec tes mots : stressé par l\'examen, confiant après hier, pressé de trader...');
+      zone('tbEmoAvant', 'Ce que je ressens', j.emoAvantTexte, 'Avec tes mots : stressé par l\'examen, confiant après hier, pressé de trader...') +
+      '<div class="large tb-risque">' + CHAMPS_RISQUE_JOUR.slice(0, 3).map(function(c){
+        return '<label><span>' + c.titre + '</span><input id="tb-' + c.k + '" autocomplete="off" value="' + ech(j[c.k] || '') + '" placeholder="' + ech(c.aide) + '"></label>';
+      }).join('') + '</div>';
   } else if (p === 'pendant') {
     var nbT = tradesDuJourJournal(cle).length;
     corps = zone('tbConditions', 'Ce que le marché fait', j.conditionsTexte, 'Londres a balayé le creux d\'Asie, New York ouvre en déplacement haussier...') +
@@ -5064,6 +5187,12 @@ function rendreJourBord(force){
         }).join('') + '</div></div>' : '') +
       zone('tbBilan', 'Résumé de ma séance', j.bilan, 'Ce que le marché a fait par rapport à mon plan, ce que j\'ai bien fait, ce que j\'ai mal fait.') +
       zone('tbEmoApres', 'Ce que je ressens maintenant', j.emoApresTexte, 'Frustré d\'avoir coupé trop tôt, calme, fier d\'avoir attendu...') +
+      '<div class="large ligne-choix" style="margin-bottom:0"><span>J\'ai respecté mon risque</span><div class="choix-boutons" id="tbRisqueTenu" data-v="' + (j.risqueTenu || '') + '">' +
+        ['juste:Oui', 'partiel:En partie', 'faux:Non'].map(function(x){
+          var q = x.split(':');
+          return '<button type="button" data-v="' + q[0] + '"' + (j.risqueTenu === q[0] ? ' class="on"' : '') + '>' + q[1] + '</button>';
+        }).join('') + '</div></div>' +
+      '<label class="large"><span>Comment j\'ai géré mon risque</span><textarea id="tbRisqueTexte" style="min-height:84px" placeholder="La taille que j\'ai prise, mon stop, si je l\'ai déplacé, mes partiels, si je me suis arrêté à temps.">' + ech(j.risqueTexte || '') + '</textarea></label>' +
       '<label class="large"><span>La leçon du jour : une seule chose que je change demain</span><input id="tbLecon" autocomplete="off" value="' + ech(j.lecon || '') + '" placeholder="ex. attendre la clôture de la bougie avant d\'entrer"></label>';
   }
   boite.innerHTML =
@@ -5078,7 +5207,7 @@ function rendreJourBord(force){
     b.onclick = function(){ if (tbJourEtat.minuteur) ecrireJourBord(); tbJourEtat.phase = b.dataset.ph; rendreJourBord(true); };
   });
   $$('#tbJour textarea, #tbJour input').forEach(function(z){ z.oninput = function(){ sauverJourBordBientot(900); }; });
-  ['tbBiaisSens', 'tbBiaisJuste'].forEach(function(id){
+  ['tbBiaisSens', 'tbBiaisJuste', 'tbRisqueTenu'].forEach(function(id){
     var bo = $('#' + id);
     if (!bo) return;
     $$('button', bo).forEach(function(b){
@@ -5119,6 +5248,9 @@ function ecrireJourBord(){
   if (v('tbBilan') !== null) n.bilan = v('tbBilan');
   if (v('tbEmoApres') !== null) { n.emoApresTexte = v('tbEmoApres'); n.emoApres = unionEmotions(avant.emoApres, n.emoApresTexte); }
   if (v('tbLecon') !== null) n.lecon = v('tbLecon');
+  CHAMPS_RISQUE_JOUR.forEach(function(c){ if (v('tb-' + c.k) !== null) n[c.k] = v('tb-' + c.k); });
+  if ($('#tbRisqueTenu')) n.risqueTenu = $('#tbRisqueTenu').dataset.v || null;
+  if (v('tbRisqueTexte') !== null) n.risqueTexte = v('tbRisqueTexte');
   E.jours[cle] = n;
   dbMettre('jours', n).then(function(){ majPiedJourBord(n.maj); });
 }
@@ -5213,7 +5345,8 @@ function rendreRevue(force){
         '<div class="v ' + (l.nb ? cls(l.net) : 'gris') + '">' + (l.nb ? signe(l.net, 0) : '--') + '</div>' +
         '<div class="s">' + (l.nb ? l.nb + ' trade' + (l.nb > 1 ? 's' : '') + (l.r !== null ? ' · ' + fmtR(l.r) : '') : 'pas de trade') + '<br>' +
           (l.discipline !== null ? 'discipline ' + l.discipline + '/10' : (l.ecrit ? 'journal écrit' : 'journal vide')) +
-          (l.biaisJuste ? '<br>biais ' + NOMS_JUSTESSE[l.biaisJuste] : '') + '</div></div>';
+          (l.biaisJuste ? '<br>biais ' + NOMS_JUSTESSE[l.biaisJuste] : '') +
+          (l.risqueTenu ? '<br>risque ' + NOMS_RISQUE[l.risqueTenu] : '') + '</div></div>';
     }).join('') + '</div>' +
     (s.nb ? '<div style="margin-top:14px">' + svgBarresCat(rv.jours.map(function(l){
       var d = jourDepuisCle(l.cle);
@@ -5238,6 +5371,7 @@ function rendreRevue(force){
     }).join('') : boiteVide('Aucun trade clôturé cette semaine sur ce compte.')) + '</div>';
   // 4. ce que mes notes disent, mes lecons
   var totalBiais = rv.biais.juste + rv.biais.partiel + rv.biais.faux;
+  var totalRisque = rv.risque.juste + rv.risque.partiel + rv.risque.faux;
   html += '<div class="grille g2">' +
     '<div class="carte jr-carte"><div class="jr-entete"><span class="jr-ico">3</span><div><h3>Ce que mes notes disent</h3><div class="petit gris">Tiré de ce que tu as coché et écrit chaque jour.</div></div></div>' +
       '<h4>Mes erreurs cochées</h4>' + (rv.erreurs.length ? '<ul class="rv-liste">' + rv.erreurs.map(function(e){ return '<li><small>' + e.nb + ' fois</small><span>' + ech(e.nom) + '</span></li>'; }).join('') + '</ul>'
@@ -5247,6 +5381,8 @@ function rendreRevue(force){
         : '<div class="petit gris">Aucune émotion notée sur les trades de la semaine.</div>') +
       (totalBiais ? '<h4 style="margin-top:14px">Mon biais du matin</h4><div>Juste <b>' + rv.biais.juste + ' fois sur ' + totalBiais + '</b>' +
         (rv.biais.partiel ? ', en partie ' + rv.biais.partiel + ' fois' : '') + (rv.biais.faux ? ', faux ' + rv.biais.faux + ' fois' : '') + '.</div>' : '') +
+      (totalRisque ? '<h4 style="margin-top:14px">Mon risque</h4><div>Respecté <b>' + rv.risque.juste + ' jour' + (rv.risque.juste > 1 ? 's' : '') + ' sur ' + totalRisque + '</b>' +
+        (rv.risque.partiel ? ', en partie ' + rv.risque.partiel + ' fois' : '') + (rv.risque.faux ? ', pas respecté ' + rv.risque.faux + ' fois' : '') + '.</div>' : '') +
     '</div>' +
     '<div class="carte jr-carte"><div class="jr-entete"><span class="jr-ico">4</span><div><h3>Mes leçons de la semaine</h3><div class="petit gris">Ce que tu t\'es dit chaque soir. Ce qui revient deux fois est ton vrai chantier.</div></div></div>' +
       (rv.lecons.length ? '<ul class="rv-liste">' + rv.lecons.map(function(l){
@@ -5386,6 +5522,157 @@ function brancherAmbiance(){
   // une infobulle ne reste pas accrochee a l'ecran quand on fait defiler la page
   window.addEventListener('scroll', function(){ if (!$('#infobulle').hidden) bulleCacher(); }, { passive: true });
   appliquerFond();
+}
+
+/* =======================================================================
+   ARCHIVES : tout ce qui a ete ecrit, jour par jour, en lecture seule
+   Cet ecran ne modifie rien. Il lit chaque journee telle qu'elle est dans la base, avec
+   toutes ses cases, y compris celles que les ecrans d'aujourd'hui n'affichent plus.
+   ======================================================================= */
+var CLES_ANCIENNES = ['nuit', 'liquidite', 'niveaux', 'annonces', 'invalidation', 'scenarioA', 'scenarioB', 'heures'];
+var NOMS_PHASES_ARCH = { avant: 'Avant la séance', pendant: 'Pendant', apres: 'Après la séance', autre: 'Autres notes' };
+function nomDansListe(liste, cle){
+  var x = liste.filter(function(e){ return e.cle === cle; })[0];
+  return x ? x.nom : cle;
+}
+// les choix coches d'une journee, en phrases courtes
+function cochesDuJour(j){
+  var l = [];
+  if (j.biaisSens) l.push('Biais ' + NOMS_BIAIS[j.biaisSens] + (j.biaisJuste ? ' (' + NOMS_JUSTESSE[j.biaisJuste] + ')' : ''));
+  if (j.mmxmJour) l.push('MMXM ' + nomDansListe(MMXM_MODELES, j.mmxmJour) + (j.mmxmPhase ? ', ' + nomDansListe(MMXM_ETAPES, j.mmxmPhase) : ''));
+  if (j.discipline >= 1) l.push('Discipline ' + j.discipline + '/10');
+  if (j.risqueTenu && NOMS_RISQUE[j.risqueTenu]) l.push('Risque ' + NOMS_RISQUE[j.risqueTenu]);
+  if (typeof j.sommeilHeures === 'number') l.push(String(j.sommeilHeures).replace('.', ',') + ' h de sommeil');
+  var etat = [['sommeil', 'Sommeil'], ['energie', 'Énergie'], ['calme', 'Calme']].filter(function(x){ return j.etat && j.etat[x[0]] >= 1; })
+    .map(function(x){ return x[1] + ' ' + j.etat[x[0]] + '/5'; });
+  if (etat.length) l.push(etat.join(', '));
+  if ((j.avant || []).length) l.push('Routine : ' + j.avant.map(function(k){ return nomDansListe(ROUTINE_AVANT, k); }).join(', '));
+  if ((j.emoAvant || []).length) l.push('Avant : ' + j.emoAvant.map(function(k){ return nomDansListe(EMOTIONS, k); }).join(', '));
+  if ((j.emoApres || []).length) l.push('Après : ' + j.emoApres.map(function(k){ return nomDansListe(EMOTIONS, k); }).join(', '));
+  var cond = CONDITIONS.filter(function(c){ return j.conditions && j.conditions[c.cle]; })
+    .map(function(c){ return c.nom + ' : ' + nomDansListe(c.choix, j.conditions[c.cle]); });
+  if (cond.length) l.push(cond.join(', '));
+  if ((j.erreurs || []).length) l.push('Erreurs : ' + j.erreurs.join(', '));
+  return l;
+}
+// ce qui a ete ecrit sur un trade
+function textesDuTrade(t){
+  return [['Pourquoi', t.pourquoi], ['Pensées', t.pensees], ['Ce que je ressentais', t.emotionsTexte], ['Notes', t.notes]]
+    .filter(function(x){ return texteRempli(x[1]); }).map(function(x){ return { titre: x[0], texte: x[1].trim() }; });
+}
+// toutes les journees qui contiennent quelque chose, la plus recente d'abord
+function joursArchives(){
+  var parJour = {};
+  tousLesTradesReels('tous').forEach(function(t){
+    var c = cleJour(t.fermeture);
+    (parJour[c] = parJour[c] || []).push(t);
+  });
+  var cles = {};
+  Object.keys(E.jours).forEach(function(c){
+    var j = E.jours[c];
+    if (j && (textesDuJour(j).length || cochesDuJour(j).length)) cles[c] = true;
+  });
+  Object.keys(parJour).forEach(function(c){
+    if (parJour[c].some(function(t){ return textesDuTrade(t).length; })) cles[c] = true;
+  });
+  return Object.keys(cles).sort().reverse().map(function(c){
+    var j = E.jours[c] || { date: c };
+    var trades = (parJour[c] || []).slice().sort(function(a, b){ return a.ouverture - b.ouverture; });
+    return { cle: c, jour: j, textes: textesDuJour(j), coches: cochesDuJour(j), trades: trades,
+             ecrits: trades.map(function(t){ return { t: t, textes: textesDuTrade(t) }; }).filter(function(x){ return x.textes.length; }) };
+  });
+}
+function ligneTradeArchive(t){
+  return fmtHeureCourte(t.ouverture) + ' ' + t.symbole + ' ' + (t.sens === 'long' ? 'Long' : 'Short') + ' ' + fmtNombre(t.qte, 0) + ' : ' + signe(t.net, 0);
+}
+// la meme chose en texte brut, pour le fichier a telecharger
+function texteArchives(liste){
+  return liste.map(function(a){
+    var l = ['==== ' + fmtJourLong(a.cle) + ' ===='];
+    if (a.coches.length) l.push(a.coches.join(' | '));
+    ['avant', 'pendant', 'apres', 'autre'].forEach(function(p){
+      var ts = a.textes.filter(function(x){ return x.phase === p; });
+      if (!ts.length) return;
+      l.push('', '-- ' + NOMS_PHASES_ARCH[p] + ' --');
+      ts.forEach(function(x){ l.push(x.titre + ' :', x.texte, ''); });
+    });
+    if (a.ecrits.length) {
+      l.push('-- Mes trades --');
+      a.ecrits.forEach(function(e){
+        l.push(ligneTradeArchive(e.t));
+        e.textes.forEach(function(x){ l.push('  ' + x.titre + ' : ' + x.texte); });
+      });
+    }
+    return l.join('\n').replace(/\n{3,}/g, '\n\n');
+  }).join('\n\n\n');
+}
+function rendreArchives(){
+  var tout = joursArchives();
+  var q = texteNu($('#arRech').value);
+  var liste = !q ? tout : tout.filter(function(a){ return texteNu(texteArchives([a])).indexOf(q) >= 0; });
+  var nbTextes = tout.reduce(function(n, a){ return n + a.textes.length + a.ecrits.reduce(function(m, e){ return m + e.textes.length; }, 0); }, 0);
+  $('#arInfo').innerHTML = tout.length
+    ? '<b>' + tout.length + ' journée' + (tout.length > 1 ? 's' : '') + '</b> et <b>' + nbTextes + ' texte' + (nbTextes > 1 ? 's' : '') + '</b> dans ton journal, du ' +
+      fmtDate(jourDepuisCle(tout[tout.length - 1].cle).getTime(), false) + ' au ' + fmtDate(jourDepuisCle(tout[0].cle).getTime(), false) +
+      '. Cet écran ne fait que lire : rien ici ne peut être modifié ni effacé.' + (q ? ' <span class="gris">' + liste.length + ' journée' + (liste.length > 1 ? 's' : '') + ' pour cette recherche.</span>' : '')
+    : '';
+  $('#arTelecharger').disabled = !tout.length;
+  if (!tout.length) {
+    $('#arListe').innerHTML = '<div class="avis jaunef"><b>Aucune journée écrite n\'est enregistrée à cette adresse, sur cet appareil.</b><br>' +
+      'Chaque adresse garde ses propres données. Si tu ouvrais ton journal en double-cliquant sur <b>index.html</b> dans ton dossier, tout ce que tu as écrit est là-bas, ' +
+      'pas sur le site en ligne (et l\'inverse). Ouvre-le de la façon habituelle : tes journées y sont, et cet écran Archives aussi.</div>';
+    return;
+  }
+  var max = E.arMax || 40;
+  $('#arListe').innerHTML = liste.slice(0, max).map(function(a){
+    var html = '<div class="carte ar-jour"><div class="ar-haut"><h3>' + fmtJourLong(a.cle) + '</h3>' +
+      (a.trades.length ? '<span class="puce">' + a.trades.length + ' trade' + (a.trades.length > 1 ? 's' : '') + '</span>' : '') +
+      '<button type="button" class="pt" data-ar="' + a.cle + '">Ouvrir ce jour &rarr;</button></div>';
+    if (a.coches.length) html += '<div class="ar-coches">' + a.coches.map(function(c){ return '<span>' + ech(c) + '</span>'; }).join('') + '</div>';
+    ['avant', 'pendant', 'apres', 'autre'].forEach(function(p){
+      var ts = a.textes.filter(function(x){ return x.phase === p; });
+      if (!ts.length) return;
+      html += '<h4>' + NOMS_PHASES_ARCH[p] + '</h4>' + ts.map(function(x){
+        return '<div class="ar-bloc' + (CLES_ANCIENNES.indexOf(x.cle) >= 0 ? ' ancien' : '') + '"><span>' + ech(x.titre) + '</span><div>' + ech(x.texte) + '</div></div>';
+      }).join('');
+    });
+    if (a.ecrits.length) {
+      html += '<h4>Mes trades</h4>' + a.ecrits.map(function(e){
+        return '<div class="ar-bloc trade" data-cle="' + ech(e.t.cle) + '"><span>' + ech(ligneTradeArchive(e.t)) + '</span>' +
+          e.textes.map(function(x){ return '<div><i>' + x.titre + '</i>' + ech(x.texte) + '</div>'; }).join('') + '</div>';
+      }).join('');
+    }
+    return html + '</div>';
+  }).join('') + (liste.length > max ? '<button type="button" id="arPlus" style="width:100%">Afficher les ' + Math.min(40, liste.length - max) + ' journées suivantes</button>' : '') +
+    (!liste.length ? '<div class="jr-vide">Aucune journée ne contient ces mots.</div>' : '');
+  $$('#arListe [data-ar]').forEach(function(b){ b.onclick = function(){ E.journalDate = b.dataset.ar; E.jrOnglet = 'avant'; allerA('journal'); }; });
+  $$('#arListe .ar-bloc.trade').forEach(function(d){ d.onclick = function(){ ouvrirTrade(d.dataset.cle); }; });
+  if ($('#arPlus')) $('#arPlus').onclick = function(){ E.arMax = max + 40; rendreArchives(); };
+}
+function brancherArchives(){
+  var m = null;
+  $('#arRech').oninput = function(){ clearTimeout(m); m = setTimeout(function(){ E.arMax = 40; rendreArchives(); }, 200); };
+  $('#arTelecharger').onclick = function(){
+    var tout = joursArchives();
+    if (!tout.length) return;
+    var entete = 'Journal de trading : tout ce que j\'ai écrit\n' + tout.length + ' journées, fichier créé le ' + fmtDate(Date.now()) + '\n\n\n';
+    var url = URL.createObjectURL(new Blob(['﻿' + entete + texteArchives(tout)], { type: 'text/plain;charset=utf-8' }));
+    var a = document.createElement('a');
+    a.href = url; a.download = 'journal-archives-' + cleJour(Date.now()) + '.txt';
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(function(){ URL.revokeObjectURL(url); }, 2000);
+    toast('Fichier texte créé : ' + tout.length + ' journées.', 'vertf');
+  };
+}
+// sous la boite du biais : les anciennes cases de cette journee, telles qu'elles ont ete ecrites
+function peindreAnciennesNotes(note){
+  var ts = textesDuJour(note).filter(function(x){ return CLES_ANCIENNES.indexOf(x.cle) >= 0; });
+  $('#jmAnciennes').innerHTML = ts.length
+    ? '<div class="ar-anciennes"><h4>Mes anciennes notes de ce jour <span class="gris" style="text-transform:none;letter-spacing:0">gardées telles quelles, jamais modifiées</span></h4>' +
+      ts.map(function(x){ return '<div class="ar-bloc ancien"><span>' + ech(x.titre) + '</span><div>' + ech(x.texte) + '</div></div>'; }).join('') +
+      '<button type="button" class="pt" id="jmVersArchives">Voir toutes mes archives &rarr;</button></div>'
+    : '';
+  if ($('#jmVersArchives')) $('#jmVersArchives').onclick = function(){ allerA('archives'); };
 }
 
 /* =======================================================================
@@ -7330,6 +7617,33 @@ function brancherPuces(boite, multi, lire, ecrire){
   });
 }
 
+// ---- le risque du jour : le plan (avant) et les faits (apres) ----
+function construireCarteRisque(){
+  $('#jrRisque').innerHTML = CHAMPS_RISQUE_JOUR.map(function(c){
+    return '<label class="champ"><span>' + c.titre + '</span><input id="jr-' + c.k + '" autocomplete="off" placeholder="' + ech(c.aide) + '"></label>';
+  }).join('');
+}
+// le plan du matin en une phrase, lu dans un dictionnaire de valeurs
+function phrasePlanRisque(v){
+  return CHAMPS_RISQUE_JOUR.filter(function(c){ return texteRempli(v[c.k]); })
+    .map(function(c){ return c.court + ' ' + ech(v[c.k].trim()); }).join(' · ');
+}
+function phraseFaitsRisque(f){
+  if (!f.nb) return '';
+  return f.nb + ' trade' + (f.nb > 1 ? 's' : '') + ' · jusqu\'à ' + fmtNombre(f.contratsMax, 0) + ' contrat' + (f.contratsMax > 1 ? 's' : '') +
+    (f.pirePerte !== null ? ' · plus grosse perte <b class="rouge">' + signe(f.pirePerte, 0) + '</b>' : ' · aucune perte') +
+    (f.pertesDaffilee > 1 ? ' · ' + f.pertesDaffilee + ' pertes d\'affilée' : '') +
+    ' · journée <b class="' + cls(f.net) + '">' + signe(f.net, 0) + '</b>';
+}
+function peindreFaitsRisque(){
+  var v = {};
+  CHAMPS_RISQUE_JOUR.forEach(function(c){ v[c.k] = $('#jr-' + c.k).value; });
+  var plan = phrasePlanRisque(v), faits = phraseFaitsRisque(faitsRisque(tradesDuJourJournal(E.journalDate)));
+  $('#jrRisqueFaits').innerHTML = '<div class="jr-faits">' +
+    '<div><small>Mon plan</small><span>' + (plan || '<span class="gris">pas de plan de risque écrit ce matin</span>') + '</span></div>' +
+    '<div><small>Dans les faits</small><span>' + (faits || '<span class="gris">aucun trade clôturé ce jour-là</span>') + '</span></div></div>';
+}
+
 // La carte Mon biais et mon plan : construite une fois au demarrage, remplie par rendreJournal.
 function construireCarteMatin(){
   $('#carteMatin').innerHTML =
@@ -7339,10 +7653,12 @@ function construireCarteMatin(){
       '<button data-v="haussier"><b>&#9650;</b> Haussier</button><button data-v="baissier"><b>&#9660;</b> Baissier</button>' +
       '<button data-v="neutre"><b>&#8212;</b> Neutre, pas de biais</button></div>' +
     '<label class="champ"><span>Mon biais</span><textarea id="jm-biais" class="jr-grand" rows="8" placeholder="Écris comme ça te vient : pourquoi ce biais, ce que le prix a fait cette nuit, la liquidité visée, tes niveaux, les annonces, ce qui annule ton idée, ton plan si tu as raison et si tu te trompes."></textarea></label>' +
-    '<div class="grille g2" style="margin-top:4px">' +
+    '<div id="jmAnciennes"></div>' +
+    '<div class="grille g2" style="margin-top:14px">' +
       '<div class="jr-champ"><span>Le MMXM que j\'anticipe (facultatif)</span><div class="jr-puces discret" id="jrMmxmJour"></div></div>' +
       '<div class="jr-champ"><span>Où en est le prix dans ce modèle</span><div class="jr-puces discret" id="jrMmxmPhase"></div></div>' +
     '</div>';
+  construireCarteRisque();
 }
 // boutons a choix unique (biais du jour, biais juste) : la valeur vit dans data-v du conteneur
 function peindreChoix(boite, v){
@@ -7422,6 +7738,7 @@ var jrJour = null;        // le brouillon des puces de la journee affichee (port
 var jrPctVu = null;       // { date, pct } : pour ne feter les 100 % qu'au moment ou on les atteint
 var CARTES_ETAPES = {
   routine: 'jrCarteRoutine', etat: 'jrCarteEtat', emoAvant: 'jrCarteEtat', biais: 'carteMatin', plan: 'carteMatin',
+  risque: 'jrCarteRisque', risqueGestion: 'jrCarteRisqueApres',
   conditions: 'jrCarteConditions', pourquoi: 'jrCarteTrades', mmxm: 'jrCarteTrades', pensees: 'jrCarteTrades',
   emotions: 'jrCarteTrades', penseesSeance: 'jrCartePensees', bilan: 'jrCarteResume', biaisJuste: 'jrCarteResume',
   emoApres: 'jrCarteResume', discipline: 'carteDiscipline', lecon: 'carteDiscipline'
@@ -7552,10 +7869,15 @@ function rendreJournal(){
   $('#journalDate').value = cle;
   var note = E.jours[cle] || { date: cle };
   $('#jrTitre').textContent = fmtJourLong(cle);
-  // les anciennes cases du matin (nuit, liquidite, niveaux...) sont reunies dans la boite unique
+  // les anciennes cases du matin (nuit, liquidite, niveaux...) restent intactes, affichees a part
   $('#jm-biais').value = fusionMatin(note);
+  peindreAnciennesNotes(note);
   peindreChoix($('#jmBiaisSens'), note.biaisSens);
   peindreChoix($('#jmBiaisJuste'), note.biaisJuste);
+  CHAMPS_RISQUE_JOUR.forEach(function(c){ $('#jr-' + c.k).value = note[c.k] || ''; });
+  peindreChoix($('#jrRisqueTenu'), note.risqueTenu);
+  $('#jrRisqueTexte').value = note.risqueTexte || '';
+  peindreFaitsRisque();
   $('#jrEmoAvantTexte').value = note.emoAvantTexte || ''; $('#jrEmoAvantTexte')._emo = detecterEmotions(note.emoAvantTexte);
   $('#jrEmoApresTexte').value = note.emoApresTexte || ''; $('#jrEmoApresTexte')._emo = detecterEmotions(note.emoApresTexte);
   $('#jrObjectifsSemaine').innerHTML = (function(){
@@ -7674,6 +7996,9 @@ async function enregistrerJournal(silencieux){
   appliquerBiaisTexte(n, $('#jm-biais').value);
   n.emoAvantTexte = $('#jrEmoAvantTexte').value;
   n.emoApresTexte = $('#jrEmoApresTexte').value;
+  CHAMPS_RISQUE_JOUR.forEach(function(c){ n[c.k] = $('#jr-' + c.k).value; });
+  n.risqueTenu = $('#jrRisqueTenu').dataset.v || null;
+  n.risqueTexte = $('#jrRisqueTexte').value;
   if (jrJour && jrJour.date === cle) {
     n.avant = jrJour.avant.slice();
     n.emoAvant = jrJour.emoAvant.slice();
@@ -7803,6 +8128,8 @@ function rendreDonneesJournal(){
     '<div class="carte jr-carte"><h3>Les conditions de marché</h3><div class="jr-cond-grille">' + an.conditions.map(function(c){
       return '<div><h4>' + c.nom + '</h4>' + tableJours(c.lignes) + '</div>';
     }).join('') + '</div></div>' +
+    '<div class="carte jr-carte"><h3>Quand je respecte mon risque</h3>' + tableJours(an.risque) +
+      '<div class="gris mini" style="margin-top:6px">Réponds chaque soir à « J\'ai respecté mon risque » : cette carte compare tes journées.</div></div>' +
     '<div class="carte jr-carte"><h3>Ce que je fais avant la séance</h3>' +
       (routine.length ? '<div class="jr-table"><div class="jr-l tete r"><span>&nbsp;</span><span>Avec (profit moyen par jour)</span><span>Sans</span></div>' +
         routine.map(function(x){
@@ -7938,7 +8265,7 @@ function rendreCarteDiscipline(cle, jourStats){
   if (!jourStats) $('#discCompteSetups').textContent = '';
 
   $('#carteDiscipline').innerHTML =
-    '<div class="jr-entete"><span class="jr-ico">2</span><div><h3>Ma discipline du jour</h3>' +
+    '<div class="jr-entete"><span class="jr-ico">3</span><div><h3>Ma discipline du jour</h3>' +
       '<div class="petit gris">Un tap suffit, tout s\'enregistre tout seul. <span id="discEtat"></span></div></div></div>' +
     (cleVeille ?
       '<div class="critere" id="discObjectif" style="margin-bottom:12px">' +
@@ -9889,7 +10216,8 @@ function brancher(){
   $('#rvSuiv').onclick = function(){ E.revueLundi = lundiDecale(E.revueLundi, 1); rendreRevue(true); };
   $('#rvCette').onclick = function(){ E.revueLundi = lundiDe(cleJour(Date.now())); rendreRevue(true); };
   brancherAmbiance();
-  ['jmBiaisSens', 'jmBiaisJuste'].forEach(function(id){
+  brancherArchives();
+  ['jmBiaisSens', 'jmBiaisJuste', 'jrRisqueTenu'].forEach(function(id){
     $$('#' + id + ' button').forEach(function(b){
       b.onclick = function(){
         var boite = $('#' + id);
@@ -9899,6 +10227,8 @@ function brancher(){
     });
   });
   $('#journalBilan').oninput = function(){ sauverJournalBientot(1000); };
+  $('#jrRisqueTexte').oninput = function(){ sauverJournalBientot(1000); };
+  CHAMPS_RISQUE_JOUR.forEach(function(c){ $('#jr-' + c.k).oninput = function(){ sauverJournalBientot(1000); peindreFaitsRisque(); }; });
   ['jrAvantTexte', 'jrSommeilH', 'jrConditionsTexte', 'jrPenseesSeance'].forEach(function(id){
     $('#' + id).oninput = function(){ sauverJournalBientot(1000); };
   });

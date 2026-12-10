@@ -35,7 +35,7 @@ const M = new Function(code + `
            compteDe, contratIB, avecFraisLive, tauxLe, convertirTrade,
            QUALITES, GRILLE_PORTES, GRILLE_BONUS, grilleRemplie, noteGrille, qualiteDeGrille, analyseGrille,
            EMOTIONS, MMXM_ETAPES, CONDITIONS, ROUTINE_AVANT, jourJournalise, completionJournal, serieJournal, analyseJournal,
-           detecterEmotions, repartitions, lundiDe, revueSemaine };
+           detecterEmotions, repartitions, lundiDe, revueSemaine, textesDuJour, faitsRisque };
 `)();
 
 let echecs = 0, reussites = 0;
@@ -735,18 +735,18 @@ verifier('une journee vide n est pas journalisee', M.jourJournalise({ date: '202
 verifier('une emotion cochee suffit', M.jourJournalise({ date: '2026-12-09', emoAvant: ['calme'] }), true);
 verifier('une condition de marche suffit', M.jourJournalise({ date: '2026-12-09', conditions: { tendance: 'range' } }), true);
 const cVide = M.completionJournal({}, []);
-verifier('journee vide sans trade : 0 % et 11 etapes', cVide.pct + ' ' + cVide.total, '0 11');
+verifier('journee vide sans trade : 0 % et 13 etapes', cVide.pct + ' ' + cVide.total, '0 13');
 verifier('la premiere etape a faire est la routine', cVide.prochaine.cle, 'routine');
 const tj = (o) => Object.assign({ cle: 'x', net: 10, fermeture: new Date('2026-12-09T10:00:00').getTime() }, o);
 const cTr = M.completionJournal({ biaisSens: 'haussier' }, [tj({ pourquoi: 'CISD', emotions: ['calme'], mmxm: 'mmbm', pensees: 'ok' }), tj({ pourquoi: '' })]);
-verifier('avec des trades et un biais : 15 etapes', cTr.total, 15);
+verifier('avec des trades et un biais : 17 etapes', cTr.total, 17);
 verifier('un trade sans pourquoi : l etape n est pas faite', cTr.etapes.filter(e => e.cle === 'pourquoi')[0].fait, false);
 const jPlein = { biaisSens: 'baissier', biaisJuste: 'juste', bilan: 'ok', lecon: 'attendre', discipline: 8, avant: ['sport'],
-  etat: { sommeil: 4, energie: 4, calme: 3 }, emoAvant: ['calme'], emoApres: ['calme'], biais: 'a', niveaux: 'b',
+  etat: { sommeil: 4, energie: 4, calme: 3 }, emoAvant: ['calme'], emoApres: ['calme'], biais: 'a', niveaux: 'b', taille: '2 MNQ', risqueTenu: 'juste',
   conditions: { tendance: 'range', profil: 'chop', volatilite: 'faible' } };
 const cPlein = M.completionJournal(jPlein, [tj({ pourquoi: 'CISD', emotions: ['calme'], mmxm: 'mmbm', pensees: 'ok' })]);
 verifier('tout rempli : 100 %, plus rien a faire', cPlein.pct + ' ' + (cPlein.prochaine === null), '100 true');
-verifier('chaque phase est complete', ['avant', 'pendant', 'apres'].map(p => cPlein.phases[p].fait + '/' + cPlein.phases[p].total).join(' '), '5/5 5/5 5/5');
+verifier('chaque phase est complete', ['avant', 'pendant', 'apres'].map(p => cPlein.phases[p].fait + '/' + cPlein.phases[p].total).join(' '), '6/6 5/5 6/6');
 // serie : le lundi 7, mardi 8 et mercredi 9 decembre 2026 sont ecrits, le vendredi 4 aussi
 const js = ['2026-12-03', '2026-12-04', '2026-12-07', '2026-12-08', '2026-12-09'].map(d => ({ date: d, bilan: 'x' }));
 verifier('jeudi 10 pas encore ecrit : la serie d hier tient (5, fin de semaine sautee)', M.serieJournal(js, '2026-12-10').serie, 5);
@@ -843,6 +843,53 @@ verifier('meilleur et pire trade', rv.meilleur.cle + ' ' + rv.pire.cle, 'a c');
 verifier('un trade le samedi ajoute sa ligne', M.revueSemaine(tr.concat([ta('s', 5, '2026-12-12', {})]), joursR, '2026-12-07').jours.length, 6);
 const rvVide = M.revueSemaine(tr, joursR, '2026-12-14');
 verifier('semaine sans rien : 0 trade, 5 lignes vides, pas de note', rvVide.trades.length + ' ' + rvVide.jours.length + ' ' + rvVide.discipline + ' ' + rvVide.pire, '0 5 null null');
+}
+
+titre('30. Archives : aucun texte d une journee n est cache');
+{
+const vieux = { date: '2026-11-12', maj: 1, biaisSens: 'haussier', biaisJuste: 'juste', biais: ' Structure H4 haussière. ', nuit: 'Londres a balayé le creux d\'Asie.',
+  liquidite: 'Haut de la veille.', niveaux: 'FVG 1h', annonces: 'CPI 8 h 30', invalidation: 'Clôture sous 21380', scenarioA: 'Long sur FVG', scenarioB: 'Je ne trade pas',
+  taille: '2 MNQ', risqueTrade: '100 $', stopJour: '-400 $', heures: '9 h 30 à 11 h', bilan: 'Bien.', lecon: 'Attendre', discipline: 7,
+  erreurs: ['Entré trop tôt'], etat: { sommeil: 4 }, champInconnu: 'une vieille note', vide: '   ' };
+const tx = M.textesDuJour(vieux);
+const chaines = Object.keys(vieux).filter(k => typeof vieux[k] === 'string' && vieux[k].trim() !== '' && ['date', 'biaisSens', 'biaisJuste'].indexOf(k) < 0);
+verifier('chaque texte de la journee ressort, les 11 anciennes cases comprises', tx.length + ' ' + chaines.length, '15 15');
+verifier('aucun texte manquant', chaines.filter(k => !tx.some(x => x.cle === k && x.texte === vieux[k].trim())).join(' '), '');
+verifier('les anciennes cases gardent leur titre', tx.filter(x => x.cle === 'scenarioB')[0].titre + ' / ' + tx.filter(x => x.cle === 'stopJour')[0].titre, 'Scénario B : si je me trompe / J\'arrête la journée à');
+verifier('un champ inconnu sort sous Autres notes, pas cache', tx.filter(x => x.phase === 'autre').map(x => x.cle + '=' + x.texte).join(' '), 'champInconnu=une vieille note');
+verifier('rangement par moment de la journee', ['avant', 'pendant', 'apres'].map(p => tx.filter(x => x.phase === p).length).join(' '), '12 0 2');
+verifier('une case vide ou faite d espaces ne sort pas', tx.some(x => x.cle === 'vide'), false);
+verifier('journee absente : liste vide', M.textesDuJour(null).length, 0);
+}
+
+titre('31. Le risque du jour : plan, gestion, faits');
+{
+const h = (j, hh) => new Date('2026-12-' + j + 'T' + hh + ':00').getTime();
+const t = (j, hh, net, qte) => ({ cle: j + hh, net: net, qte: qte, symbole: 'MNQ', sens: 'long', ouverture: h(j, hh) - 60000, fermeture: h(j, hh) });
+const f = M.faitsRisque([t('07', '10:30', -80, 2), t('07', '09:45', 150, 1), t('07', '10:50', -120, 4), t('07', '11:10', 40, 2)]);
+verifier('faits : 4 trades, 4 contrats au plus, pire perte -120, journee -10', [f.nb, f.contratsMax, f.pirePerte, f.net].join(' '), '4 4 -120 -10');
+verifier('2 pertes d affilee (dans l ordre des heures)', f.pertesDaffilee, 2);
+const f0 = M.faitsRisque([]);
+verifier('aucun trade : tout a zero, pas de perte', [f0.nb, f0.contratsMax, f0.pirePerte, f0.net].join(' '), '0 0  0');
+verifier('que des gagnants : pas de pire perte', M.faitsRisque([t('07', '10:00', 50, 1)]).pirePerte, null);
+verifier('le plan de risque est une etape du matin', M.completionJournal({ taille: '2 MNQ' }, []).etapes.filter(e => e.cle === 'risque')[0].fait, true);
+verifier('un plan vide ne compte pas', M.completionJournal({ taille: '  ' }, []).etapes.filter(e => e.cle === 'risque')[0].fait, false);
+verifier('la gestion du risque : le choix suffit', M.completionJournal({ risqueTenu: 'faux' }, []).etapes.filter(e => e.cle === 'risqueGestion')[0].fait, true);
+verifier('la gestion du risque : le texte suffit', M.completionJournal({ risqueTexte: 'stop deplace' }, []).etapes.filter(e => e.cle === 'risqueGestion')[0].fait, true);
+verifier('une journee avec seulement le risque est journalisee', M.jourJournalise({ date: '2026-12-07', risqueTenu: 'juste' }) + ' ' + M.jourJournalise({ date: '2026-12-07', risqueTrade: '100 $' }), 'true true');
+const trades = [t('07', '10:00', 200, 2), t('08', '10:00', -300, 4), t('08', '11:00', -100, 4), t('09', '10:00', 100, 2), t('10', '10:00', -50, 2)];
+const jours = [{ date: '2026-12-07', risqueTenu: 'juste' }, { date: '2026-12-08', risqueTenu: 'faux' }, { date: '2026-12-09', risqueTenu: 'juste' },
+  { date: '2026-12-10', risqueTenu: 'partiel' }, { date: '2026-12-11', bilan: 'x' }];
+const an = M.analyseJournal(trades, jours).risque;
+verifier('risque respecte : 2 jours, +150 par jour, 2 verts', [an[0].nbJours, an[0].moyenneJour, an[0].joursVerts].join(' '), '2 150 2');
+verifier('risque pas respecte : 1 jour a -400', [an[2].nbJours, an[2].moyenneJour, an[2].joursVerts].join(' '), '1 -400 0');
+verifier('en partie : 1 jour a -50', an[1].nbJours + ' ' + an[1].moyenneJour, '1 -50');
+const rv = M.revueSemaine(trades, jours, '2026-12-07');
+verifier('revue : risque respecte 2 fois, en partie 1, pas respecte 1', [rv.risque.juste, rv.risque.partiel, rv.risque.faux].join(' '), '2 1 1');
+verifier('revue : le risque de chaque jour', rv.jours.map(l => l.risqueTenu || '-').join(' '), 'juste faux juste partiel -');
+const tx = M.textesDuJour({ date: '2026-12-08', risqueTenu: 'faux', risqueTexte: ' Stop déplacé deux fois. ', tradesMax: '3' });
+verifier('archives : la gestion du risque et les trades maximum sortent avec leur titre, le choix ne sort pas en texte',
+  tx.map(x => x.phase + ':' + x.titre + '=' + x.texte).join(' | '), 'avant:Trades maximum=3 | apres:Comment j\'ai géré mon risque=Stop déplacé deux fois.');
 }
 
 console.log('\n' + '='.repeat(58));

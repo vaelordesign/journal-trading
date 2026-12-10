@@ -338,6 +338,19 @@ dans le journal, après confirmation.
   **trois améliorations pour la semaine prochaine**. Elles s'affichent toute la semaine suivante en haut
   du tableau de bord et du journal, et la revue d'après te demande pour chacune : tenu, en partie, pas
   tenu. Tout s'enregistre tout seul et se range aussi dans le Carnet, dossier Revues de semaine.
+- **Mon risque** : avant la séance, la carte « Mon risque du jour » prend tes contrats, ton risque par
+  trade, le niveau où tu arrêtes la journée et ton nombre de trades maximum. Après la séance, la carte
+  « Ma gestion du risque » remet ton plan du matin à côté de ce que tes trades disent (nombre de trades,
+  contrats au plus, plus grosse perte, pertes d'affilée, résultat du jour), te demande si tu as respecté
+  ton risque (Oui / En partie / Non) et te laisse écrire comment tu l'as géré. Les mêmes cases sont dans
+  « Ma journée » sur le tableau de bord. L'onglet Mes données compare ensuite tes journées selon que tu
+  as respecté ton risque ou non, et la revue de la semaine en fait le compte.
+- **Archives** : tout ce que tu as écrit, jour par jour, du plus récent au plus ancien, en lecture
+  seule. Chaque journée montre ses choix cochés, tous ses textes (les anciennes cases comprises, avec
+  leur titre) et ce que tu as écrit sur chaque trade. Un champ de recherche retrouve un mot dans tout
+  l'historique, et **Télécharger en fichier texte** en fait une copie lisible sans l'app. Rien ne peut
+  y être modifié ni effacé. Attention : le site en ligne et le fichier index.html ouvert en double-clic
+  ont chacun leurs propres données (sauf si la synchronisation est active).
 - **Journal quotidien** : la journée se remplit en trois temps, un onglet chacun. Le bandeau du
   haut montre la part de la journée déjà remplie (l'anneau), ta **série** de jours de bourse écrits
   d'affilée, le résultat du jour et tes 10 derniers jours. Le bouton **Prochaine étape** t'amène
@@ -363,8 +376,9 @@ dans le journal, après confirmation.
   compte pas. Tu peux toujours en toucher une pour l'ajouter ou l'enlever. Ce sont elles qui
   nourrissent l'onglet Mes données.
   Tes anciennes journées ne perdent rien : les anciennes cases du matin (nuit, liquidité, niveaux,
-  annonces, scénarios, plan de risque) sont réunies dans la boîte « Mon biais », chacune sur sa ligne
-  avec son titre, et l'ancien bilan du soir est dans le résumé. L'écran **Tes journées** compte combien de
+  annonces, scénarios, plan de risque) ne sont jamais réécrites. Elles s'affichent telles quelles sous
+  la boîte « Mon biais » du jour concerné (« Mes anciennes notes de ce jour ») et dans l'écran
+  **Archives**. L'ancien bilan du soir est dans le résumé. L'écran **Tes journées** compte combien de
   fois ton biais est juste et ce que tu gagnes les jours où il est faux.
   Tout s'y enregistre tout seul, le texte aussi : changer de date ne perd plus rien.
 - **Discipline** : l'analyse de tes notes de discipline (voir la section 6 bis).
@@ -431,7 +445,7 @@ et la définition de chaque critère.
 
 ## 7. Vérifier que le calcul est juste
 
-Le calcul est couvert par 392 vérifications automatiques. Si tu as Node installé, dans ce
+Le calcul est couvert par 414 vérifications automatiques. Si tu as Node installé, dans ce
 dossier :
 
 ```bash
