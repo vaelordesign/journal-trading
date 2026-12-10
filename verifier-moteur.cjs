@@ -33,7 +33,9 @@ const M = new Function(code + `
            analyseJournees, resultatDe, trancheDuree, trancheTaille,
            rDuTrade, lireR, fmtR, bilanR, surEchelle, NOTE_ECHELLES, analyseBiais, sansTradesSupprimes, resultatTrade, journeeEstBE,
            compteDe, contratIB, avecFraisLive, tauxLe, convertirTrade,
-           QUALITES, GRILLE_PORTES, GRILLE_BONUS, grilleRemplie, noteGrille, qualiteDeGrille, analyseGrille };
+           QUALITES, GRILLE_PORTES, GRILLE_BONUS, grilleRemplie, noteGrille, qualiteDeGrille, analyseGrille,
+           EMOTIONS, MMXM_ETAPES, CONDITIONS, ROUTINE_AVANT, jourJournalise, completionJournal, serieJournal, analyseJournal,
+           detecterEmotions, repartitions, lundiDe, revueSemaine };
 `)();
 
 let echecs = 0, reussites = 0;
@@ -726,6 +728,122 @@ verifier('entree et Stop Loss a la meme seconde : l entree d abord', meme.trades
 verifier('un Stop Loss plus gros que la position n est pas sa sortie', M.regrouperEnTrades([
   fb('a', 'Buy', 'Limit', 1, '2026-10-16', '10:00:00'), fb('b', 'Sell', 'Stop Loss', 2, '2026-10-18', '10:00:00')
 ], M.MULTIPLICATEURS_DEFAUT).incomplets.length, 1);
+
+titre('28. Journal enrichi : progression de la journee, serie, analyse');
+{
+verifier('une journee vide n est pas journalisee', M.jourJournalise({ date: '2026-12-09', bilan: '  ', avant: [], conditions: {} }), false);
+verifier('une emotion cochee suffit', M.jourJournalise({ date: '2026-12-09', emoAvant: ['calme'] }), true);
+verifier('une condition de marche suffit', M.jourJournalise({ date: '2026-12-09', conditions: { tendance: 'range' } }), true);
+const cVide = M.completionJournal({}, []);
+verifier('journee vide sans trade : 0 % et 11 etapes', cVide.pct + ' ' + cVide.total, '0 11');
+verifier('la premiere etape a faire est la routine', cVide.prochaine.cle, 'routine');
+const tj = (o) => Object.assign({ cle: 'x', net: 10, fermeture: new Date('2026-12-09T10:00:00').getTime() }, o);
+const cTr = M.completionJournal({ biaisSens: 'haussier' }, [tj({ pourquoi: 'CISD', emotions: ['calme'], mmxm: 'mmbm', pensees: 'ok' }), tj({ pourquoi: '' })]);
+verifier('avec des trades et un biais : 15 etapes', cTr.total, 15);
+verifier('un trade sans pourquoi : l etape n est pas faite', cTr.etapes.filter(e => e.cle === 'pourquoi')[0].fait, false);
+const jPlein = { biaisSens: 'baissier', biaisJuste: 'juste', bilan: 'ok', lecon: 'attendre', discipline: 8, avant: ['sport'],
+  etat: { sommeil: 4, energie: 4, calme: 3 }, emoAvant: ['calme'], emoApres: ['calme'], biais: 'a', niveaux: 'b',
+  conditions: { tendance: 'range', profil: 'chop', volatilite: 'faible' } };
+const cPlein = M.completionJournal(jPlein, [tj({ pourquoi: 'CISD', emotions: ['calme'], mmxm: 'mmbm', pensees: 'ok' })]);
+verifier('tout rempli : 100 %, plus rien a faire', cPlein.pct + ' ' + (cPlein.prochaine === null), '100 true');
+verifier('chaque phase est complete', ['avant', 'pendant', 'apres'].map(p => cPlein.phases[p].fait + '/' + cPlein.phases[p].total).join(' '), '5/5 5/5 5/5');
+// serie : le lundi 7, mardi 8 et mercredi 9 decembre 2026 sont ecrits, le vendredi 4 aussi
+const js = ['2026-12-03', '2026-12-04', '2026-12-07', '2026-12-08', '2026-12-09'].map(d => ({ date: d, bilan: 'x' }));
+verifier('jeudi 10 pas encore ecrit : la serie d hier tient (5, fin de semaine sautee)', M.serieJournal(js, '2026-12-10').serie, 5);
+verifier('jeudi 10 ecrit : 6', M.serieJournal(js.concat([{ date: '2026-12-10', bilan: 'x' }]), '2026-12-10').serie, 6);
+verifier('un jour de bourse saute casse la serie', M.serieJournal(js, '2026-12-11').serie, 0);
+verifier('le record reste', M.serieJournal(js, '2026-12-15').record, 5);
+verifier('samedi 12 : on regarde vendredi 11, pas ecrit', M.serieJournal(js, '2026-12-12').serie, 0);
+// analyse
+const ta = (cle, net, jour, o) => Object.assign({ cle, net, brut: net, commission: 0, symbole: 'MNQ', sens: 'long', qte: 1,
+  ouverture: new Date(jour + 'T10:00:00').getTime(), fermeture: new Date(jour + 'T10:05:00').getTime() }, o);
+const tradesA = [
+  ta('a', 100, '2026-12-07', { emotions: ['calme'], mmxm: 'mmbm', mmxmEtape: 'smr', rManuel: 2 }),
+  ta('b', -50, '2026-12-07', { emotions: ['fomo', 'impatient'], mmxm: 'mmbm', mmxmEtape: 'cible', rManuel: -1 }),
+  ta('c', -80, '2026-12-08', { emotions: ['fomo'], mmxm: 'mmsm' }),
+  ta('d', 40, '2026-12-09', {})
+];
+const joursA = [
+  { date: '2026-12-07', avant: ['sport', 'plan'], emoAvant: ['calme'], conditions: { tendance: 'haussiere' }, discipline: 8 },
+  { date: '2026-12-08', avant: ['plan'], emoAvant: ['stress'], conditions: { tendance: 'range' }, discipline: 4 },
+  { date: '2026-12-09', conditions: { tendance: 'haussiere' } }
+];
+const anJ = M.analyseJournal(tradesA, joursA);
+const ligne = (l, cle) => l.filter(x => x.cle === cle)[0];
+verifier('FOMO : 2 trades, -130 $, 0 % de reussite', ligne(anJ.emotions, 'fomo').nb + ' ' + ligne(anJ.emotions, 'fomo').net + ' ' + ligne(anJ.emotions, 'fomo').taux, '2 -130 0');
+verifier('Calme : 1 trade, +100 $, +2 R', ligne(anJ.emotions, 'calme').net + ' ' + ligne(anJ.emotions, 'calme').r, '100 2');
+verifier('MMBM : 2 trades, +50 $', ligne(anJ.mmxm, 'mmbm').nb + ' ' + ligne(anJ.mmxm, 'mmbm').net, '2 50');
+verifier('entree au SMR : +100 $', ligne(anJ.mmxmEtapes, 'smr').net, 100);
+verifier('trades annotes : 3 sur 4', anJ.nbTradesNotes + ' ' + anJ.nbTrades, '3 4');
+const tend = ligne(anJ.conditions, 'tendance').lignes;
+verifier('journees haussieres : 2 jours, +45 $ de moyenne', ligne(tend, 'haussiere').nbJours + ' ' + ligne(tend, 'haussiere').moyenneJour, '2 45');
+verifier('journees en range : 1 jour, -80 $', ligne(tend, 'range').moyenneJour, -80);
+const sport = ligne(anJ.routine, 'sport');
+verifier('sport : +50 $ avec, -80 $ sans (le jour sans routine cochee ne compte pas)', sport.avec.moyenneJour + ' ' + sport.sans.moyenneJour + ' ' + sport.sans.nbJours, '50 -80 1');
+verifier('stresse avant la seance : -80 $ ce jour-la, discipline 4', ligne(anJ.emoAvant, 'stress').moyenneJour + ' ' + ligne(anJ.emoAvant, 'stress').discipline, '-80 4');
+}
+
+titre('29. Emotions ecrites a la main, repartitions du tableau de bord, revue de la semaine');
+{
+const emo = (t) => M.detecterEmotions(t).slice().sort().join(' ');
+verifier('texte vide : aucune emotion', M.detecterEmotions('').length, 0);
+verifier('« stressé mais confiant, pas fatigué » : la negation est respectee', emo('Un peu stressé par l\'examen mais confiant, pas fatigué.'), 'confiant stress');
+verifier('« pas stressé du tout, très calme »', emo('pas stressé du tout, très calme'), 'calme');
+verifier('« sans stress » ne compte pas', emo('une séance sans stress'), '');
+verifier('« peur de rater » est du FOMO, pas de la peur', emo('Grosse peur de rater le mouvement'), 'fomo');
+verifier('« trop confiant » est de l euphorie, pas de la confiance', emo('trop confiant après deux gains'), 'euphorie');
+verifier('accords et expressions : frustrée, fatigués, me refaire', emo('J\'ai voulu me refaire, frustrée et fatigués'), 'fatigue frustre revanche');
+verifier('un mot contenu dans un autre ne compte pas (« calmement »)', emo('le prix monte calmement'), '');
+const etape = (c, cle) => c.etapes.filter(e => e.cle === cle)[0].fait;
+verifier('ce que je ressens, ecrit sans puce : l etape est faite', etape(M.completionJournal({ emoAvantTexte: 'ça va bien' }, []), 'emoAvant'), true);
+verifier('le biais ecrit dans la boite unique : l etape texte est faite, pas la direction',
+  etape(M.completionJournal({ biais: 'haut de la veille' }, []), 'plan') + ' ' + etape(M.completionJournal({ biais: 'haut de la veille' }, []), 'biais'), 'true false');
+const tj = (o) => Object.assign({ cle: 'x', net: 10, fermeture: new Date('2026-12-09T10:00:00').getTime() }, o);
+verifier('emotions d un trade ecrites a la main : l etape est faite', etape(M.completionJournal({}, [tj({ emotionsTexte: 'nerveux' })]), 'emotions'), true);
+
+const ta = (cle, net, jour, o) => Object.assign({ cle, net, brut: net, commission: 0, symbole: 'MNQ', sens: 'long', qte: 1,
+  ouverture: new Date(jour + 'T10:00:00').getTime(), fermeture: new Date(jour + 'T10:05:00').getTime() }, o);
+const tr = [
+  ta('z', 500, '2026-12-04', {}),
+  ta('a', 100, '2026-12-07', { emotions: ['calme'], rManuel: 2 }),
+  ta('b', -50, '2026-12-07', { emotions: ['fomo', 'impatient'], rManuel: -1, sens: 'short', ouverture: new Date('2026-12-07T11:20:00').getTime(), fermeture: new Date('2026-12-07T11:30:00').getTime() }),
+  ta('c', -80, '2026-12-08', { emotions: ['fomo'] }),
+  ta('d', 40, '2026-12-09', {})
+];
+const sem = tr.slice(1);
+const rp = M.repartitions(sem);
+verifier('par jour : cinq jours de bourse, lundi +50 $ sur 2 trades', rp.jours.length + ' ' + rp.jours[0].nom + ' ' + rp.jours[0].net + ' ' + rp.jours[0].nb, '5 Lun 50 2');
+verifier('lundi : 1 gagnant sur 2', rp.jours[0].taux, 0.5);
+verifier('un jour sans trade n a pas de taux', rp.jours[4].taux, null);
+verifier('par heure d entree : 10 h (3 trades, +60 $) et 11 h (1 trade, -50 $)', rp.heures.map(h => h.heure + ':' + h.nb + ':' + h.net).join(' '), '10:3:60 11:1:-50');
+verifier('long : 3 trades, +60 $ ; short : 1 trade, -50 $', rp.sens.long.nb + ' ' + rp.sens.long.net + ' ' + rp.sens.short.nb + ' ' + rp.sens.short.net, '3 60 1 -50');
+verifier('reculs sous le sommet, trade apres trade', rp.reculs.map(x => x.recul).join(' '), '0 -50 -130 -90');
+
+verifier('le lundi d un jeudi', M.lundiDe('2026-12-10'), '2026-12-07');
+verifier('le lundi d un dimanche est celui d avant', M.lundiDe('2026-12-13'), '2026-12-07');
+verifier('le lundi d un lundi est lui-meme', M.lundiDe('2026-12-07'), '2026-12-07');
+const joursR = [
+  { date: '2026-12-04', lecon: 'semaine d avant', discipline: 2 },
+  { date: '2026-12-07', conditions: { tendance: 'haussiere' }, discipline: 8, erreurs: ['Entré trop tôt'], biaisSens: 'haussier', biaisJuste: 'juste' },
+  { date: '2026-12-08', emoAvant: ['stress'], discipline: 4, erreurs: ['Entré trop tôt', 'Stop déplacé'], biaisSens: 'haussier', biaisJuste: 'faux', lecon: ' Attendre la clôture ' },
+  { date: '2026-12-09', bilan: 'ok' }
+];
+const rv = M.revueSemaine(tr, joursR, '2026-12-07');
+verifier('la semaine du 7 : 4 trades, +10 $, le trade du vendredi 4 n y est pas', rv.trades.length + ' ' + rv.stats.net, '4 10');
+verifier('du lundi au vendredi : 5 lignes', rv.jours.length + ' ' + rv.vendredi, '5 2026-12-11');
+verifier('lundi : +50 $, 2 trades, +1 R, discipline 8', rv.jours[0].net + ' ' + rv.jours[0].nb + ' ' + rv.jours[0].r + ' ' + rv.jours[0].discipline, '50 2 1 8');
+verifier('3 jours ecrits, 3 jours trades', rv.nbJoursEcrits + ' ' + rv.nbJoursTrades, '3 3');
+verifier('discipline moyenne de la semaine : 6 (la note du 4 ne compte pas)', rv.discipline, 6);
+verifier('total en R de la semaine : +1 R sur 2 trades', rv.r.total + ' ' + rv.r.nb, '1 2');
+verifier('l erreur la plus frequente d abord', rv.erreurs[0].nom + ' ' + rv.erreurs[0].nb + ' ' + rv.erreurs.length, 'Entré trop tôt 2 2');
+verifier('l emotion qui coute le plus d abord : FOMO, 2 trades, -130 $', rv.emotions[0].cle + ' ' + rv.emotions[0].nb + ' ' + rv.emotions[0].net, 'fomo 2 -130');
+verifier('biais : 1 juste, 1 faux', rv.biais.juste + ' ' + rv.biais.faux + ' ' + rv.biais.partiel, '1 1 0');
+verifier('les lecons de la semaine seulement', rv.lecons.length + ' ' + rv.lecons[0].cle + ' ' + rv.lecons[0].texte, '1 2026-12-08 Attendre la clôture');
+verifier('meilleur et pire trade', rv.meilleur.cle + ' ' + rv.pire.cle, 'a c');
+verifier('un trade le samedi ajoute sa ligne', M.revueSemaine(tr.concat([ta('s', 5, '2026-12-12', {})]), joursR, '2026-12-07').jours.length, 6);
+const rvVide = M.revueSemaine(tr, joursR, '2026-12-14');
+verifier('semaine sans rien : 0 trade, 5 lignes vides, pas de note', rvVide.trades.length + ' ' + rvVide.jours.length + ' ' + rvVide.discipline + ' ' + rvVide.pire, '0 5 null null');
+}
 
 console.log('\n' + '='.repeat(58));
 console.log(reussites + ' verifications reussies, ' + echecs + ' echec(s).');

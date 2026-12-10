@@ -136,8 +136,8 @@ vraiment à quelque chose :
   une fois pour toutes.
 - **Ton résultat en R, à la main** : +3 si ta cible d'un 1:3 est touchée, -1 si stop, 0 si BE,
   1,5 si tu sors avant. La virgule ou le point marchent, « 2R » aussi. Les boutons **-1** et **0**
-  le remplissent d'un clic. Le plus rapide : dans le **Journal quotidien**, carte Discipline du
-  jour, chaque trade a sa case R à côté de ses boutons D à A+, et elle s'enregistre toute seule.
+  le remplissent d'un clic. Le plus rapide : dans le **Journal quotidien**, onglet
+  Pendant, chaque trade a sa case R à côté de ses boutons D à A+, et elle s'enregistre toute seule.
   Le journal additionne ensuite tes R partout : carte **Tes résultats en R** du Tableau de bord
   (total, R moyen, gagnant moyen contre perdant moyen, courbe et total par mois), colonne R des
   Trades, R du jour dans le Calendrier et le Journal quotidien, colonne R moyen des
@@ -151,14 +151,13 @@ vraiment à quelque chose :
 - **Stop prévu** et **cible prévue** : c'est ce qui permet de calculer ton risque en dollars,
   ton R planifié et ton R obtenu. Si tu as écrit ton R à la main, c'est lui qui compte.
 - **Étiquettes** : les étiquettes ICT sont préréglées, tu ajoutes les tiennes.
-- **Stratégie** : choisis un playbook et coche les règles que tu as respectées.
 - **Note d'exécution de 1 à 5** : c'est une note sur *ta discipline*, pas sur le résultat
   en argent. Un trade gagnant peut mériter 1 étoile.
 - **Supprimer un trade**, trois façons :
   - dans la fenêtre du trade, le bouton **🗑 Supprimer** en haut, à côté de 📷 Photos ;
   - dans **Trades**, le bouton **🗑 Supprimer des trades** : tu touches les lignes à enlever (elles
     se cochent au lieu de s'ouvrir), puis **Supprimer la sélection**, une seule confirmation ;
-  - dans le **Journal quotidien**, carte Discipline du jour, la petite 🗑 au bout de chaque trade.
+  - dans le **Journal quotidien**, onglet Pendant, la petite 🗑 au bout de chaque trade.
   Un trade venu d'un import disparaît des statistiques, du calendrier et du journal du jour, et ne
   revient pas si tu réimportes le même fichier ; ses ordres restent, donc les trades voisins ne
   bougent pas. Pour le remettre : **Réglages**, carte **Trades supprimés**, bouton **Remettre**.
@@ -292,8 +291,17 @@ dans le journal, après confirmation.
 
 ## 6. Les autres écrans
 
-- **Tableau de bord** : les 5 chiffres du haut, **Ton mois en R**, les chiffres clés, la courbe
-  de capital, le profit par jour, tes résultats en R et les alertes de risque.
+- **Tableau de bord** : ton résultat en très grand, six chiffres dessous (réussite, facteur de
+  profit, moyenne par trade, meilleure et pire journée, R du mois), la courbe de capital, le mois en
+  cases (clic sur un jour pour l'ouvrir), puis les graphiques : profit par jour, gagnants et perdants,
+  par jour de la semaine, par heure d'entrée, long contre short, reculs du capital, répartition de tes R,
+  ta discipline jour après jour et ton profil sur cinq axes. Plus bas : **Ton mois en R**, les chiffres
+  clés, tes résultats en R et les alertes de risque.
+  La carte **Ma journée** sert à écrire sans quitter le tableau de bord : Avant (ton biais et ce que
+  tu ressens), Pendant (ce que le marché fait, tes pensées), Après (résumé, ce que tu ressens, la leçon).
+  C'est le même journal que l'écran Journal quotidien : ce que tu écris ici se retrouve là-bas.
+  Le bouton **Ambiance**, en haut, change le fond de toute l'app : ciel étoilé, nuages, océan, montagne,
+  ville, ou une photo à toi. Le choix reste sur l'appareil.
   **Ton mois en R** : le total de tes R du mois en cours, ce que ça représente en % de ton compte
   (avec ton risque par trade de Réglages), semaine par semaine, et le mois d'avant pour comparer.
   Elle remplace la note sur 100, retirée le 22 octobre 2026 : elle notait chaque trade un par un
@@ -318,20 +326,45 @@ dans le journal, après confirmation.
   jour. Et ton **sommet de la journée** contre ta clôture : ce que tu rends en continuant.
   Un trade compte comme BE s'il finit entre -10 $ et +10 $ ; le seuil se change en haut de
   l'écran et reste enregistré.
-- **Playbooks** : tes stratégies et leurs règles. Chaque stratégie a ses propres chiffres,
-  dont le pourcentage de fois où tu l'as suivie en entier.
-- **Respect des règles** : pour chaque règle, ton résultat quand tu la respectes contre ton
-  résultat quand tu la violes, et l'écart en dollars par trade. C'est l'écran le plus utile.
-- **Journal quotidien** : en haut, la carte **Discipline du jour** (voir plus bas). Dessous :
-  - **Préparation du matin**, *avant* la séance, une case par sujet : ton biais du jour
-    (Haussier, Baissier ou Neutre, d'un clic), pourquoi ce biais, ce que le prix a fait cette
-    nuit (Asie, Londres), la liquidité visée, tes niveaux clés, les annonces du jour, ce qui
-    annule ton biais, ton scénario A et ton scénario B, puis ton plan de risque du jour
-    (contrats, risque par trade, où tu arrêtes la journée, tes heures).
-  - **Résumé de la journée de trade**, après la séance : d'un clic, ton biais du matin était
-    juste, juste en partie ou faux, puis le résumé de ta séance.
-  Tes anciennes journées ne perdent rien : l'ancien texte du matin est dans « Pourquoi ce
-  biais », l'ancien bilan du soir est dans le résumé. L'écran **Tes journées** compte combien de
+- **Playbooks** et **Respect des règles** ne sont plus dans le menu (retirés le 10 décembre 2026, tu
+  ne t'en servais pas). Rien n'est effacé : si tu avais des stratégies, elles sont toujours dans tes
+  données et dans tes exports.
+- **Revue de la semaine** : à faire la fin de semaine (un rappel s'affiche en haut du tableau de
+  bord à partir du vendredi 16 h). L'écran montre la semaine choisie : résultat, R, réussite,
+  discipline moyenne, jours écrits ; chaque jour (clic pour rouvrir son journal) ; **tous tes trades de
+  la semaine** avec le pourquoi, les pensées et les émotions que tu avais écrits (clic pour ouvrir le
+  trade et ses photos) ; tes erreurs cochées, les émotions qui t'ont coûté le plus, la justesse de ton
+  biais, et tes leçons de chaque soir. En bas tu écris ce qui a bien marché, ce qui t'a coûté, et
+  **trois améliorations pour la semaine prochaine**. Elles s'affichent toute la semaine suivante en haut
+  du tableau de bord et du journal, et la revue d'après te demande pour chacune : tenu, en partie, pas
+  tenu. Tout s'enregistre tout seul et se range aussi dans le Carnet, dossier Revues de semaine.
+- **Journal quotidien** : la journée se remplit en trois temps, un onglet chacun. Le bandeau du
+  haut montre la part de la journée déjà remplie (l'anneau), ta **série** de jours de bourse écrits
+  d'affilée, le résultat du jour et tes 10 derniers jours. Le bouton **Prochaine étape** t'amène
+  droit sur ce qu'il reste à remplir. Rien n'est obligatoire : une case vide ne compte nulle part.
+  - **Avant la séance** : ce que tu as fait avant (habitudes à cocher d'un tap, heures de sommeil),
+    ton état de 1 à 5 (sommeil, énergie, calme), ce que tu ressens **écrit avec tes mots**, puis ton
+    biais du jour : Haussier, Baissier ou Neutre, et **une seule boîte** pour tout écrire (pourquoi ce
+    biais, la liquidité visée, tes niveaux, ce qui l'annule, ton plan). Le **MMXM** anticipé reste en
+    dessous, facultatif.
+  - **Pendant** : les **conditions de marché** (direction, type de journée, volatilité, annonces,
+    lisibilité du prix), puis une carte par trade : qualité du setup, R, grille IFVG, **MMXM** et
+    étape d'entrée, **pourquoi j'ai pris ce trade**, **mes pensées pendant le trade**, **ce que je
+    ressentais**. Dessous, tes pensées pendant la séance (utile les jours sans trade) et tes photos.
+    Les mêmes champs sont dans le détail de chaque trade.
+  - **Après la séance** : ton biais du matin était juste, juste en partie ou faux, le résumé de ta
+    séance, ce que tu ressens maintenant, puis la carte **Ma discipline du jour** (voir plus bas).
+  - **Mes données** : ce que rapporte chaque émotion, chaque modèle et chaque étape du MMXM, chaque
+    condition de marché et chaque habitude d'avant-séance (journées avec contre journées sans).
+    Il faut au moins 3 trades sur une ligne pour qu'un constat s'affiche, et une vingtaine de
+    trades annotés pour que les chiffres commencent à vouloir dire quelque chose.
+  **Les émotions s'écrivent à la main.** Tu écris « stressé par l'examen mais confiant » et les
+  émotions reconnues (stress, confiance) s'allument toutes seules sous la boîte ; « pas stressé » ne
+  compte pas. Tu peux toujours en toucher une pour l'ajouter ou l'enlever. Ce sont elles qui
+  nourrissent l'onglet Mes données.
+  Tes anciennes journées ne perdent rien : les anciennes cases du matin (nuit, liquidité, niveaux,
+  annonces, scénarios, plan de risque) sont réunies dans la boîte « Mon biais », chacune sur sa ligne
+  avec son titre, et l'ancien bilan du soir est dans le résumé. L'écran **Tes journées** compte combien de
   fois ton biais est juste et ce que tu gagnes les jours où il est faux.
   Tout s'y enregistre tout seul, le texte aussi : changer de date ne perd plus rien.
 - **Discipline** : l'analyse de tes notes de discipline (voir la section 6 bis).
@@ -345,7 +378,7 @@ dans le journal, après confirmation.
 
 ## 6 bis. La discipline
 
-**Chaque matin**, avant d'ouvrir un trade, dans le Journal quotidien :
+**Chaque matin**, avant d'ouvrir un trade, dans le Journal quotidien, onglet Avant la séance :
 1. Note ton état de 1 à 5 : sommeil, énergie, calme.
 2. Si tu as écrit une leçon la veille, elle s'affiche comme **objectif du jour**.
 3. Écris ton biais (les consignes grises te guident : biais, liquidité visée, niveaux,
@@ -398,7 +431,7 @@ et la définition de chaque critère.
 
 ## 7. Vérifier que le calcul est juste
 
-Le calcul est couvert par 336 vérifications automatiques. Si tu as Node installé, dans ce
+Le calcul est couvert par 392 vérifications automatiques. Si tu as Node installé, dans ce
 dossier :
 
 ```bash

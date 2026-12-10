@@ -15,8 +15,13 @@ aucune donnée qui sort du navigateur.
 - **Deux comptes séparés**, prop firm et live (Interactive Brokers exporté par TradingView) : un bouton
   en haut change tout, du calendrier aux statistiques. Le journal quotidien est commun, et le compte
   live n'est jamais publié dans le profil public.
-- **Tableau de bord** : profit net, taux de réussite, facteur de profit, profit moyen,
-  ton mois en R (total, % du compte, semaine par semaine), courbe de capital, profit par jour.
+- **Une app immersive**, noire et dorée : un fond vivant (ciel étoilé, ou une image au choix avec le
+  bouton **Ambiance** : nuages, océan, montagne, ville, ou une photo à toi), des graphiques qui se dessinent.
+- **Tableau de bord** : le résultat en très grand, six chiffres (réussite, facteur de profit, moyenne
+  par trade, meilleure et pire journée, R du mois), la courbe de capital, le mois en cases, et une
+  douzaine de graphiques : profit par jour, gagnants et perdants, par jour de la semaine, par heure
+  d'entrée, long contre short, reculs du capital, répartition des R, discipline jour après jour, profil.
+  La carte **Ma journée** permet d'écrire le journal du jour sans quitter le tableau de bord.
 - **Calendrier** mensuel, vert ou rouge, avec les journées hors limites de risque.
 - **Détail d'un trade** : captures d'écran collées au Ctrl+V, stop et cible prévus,
   R planifié et R obtenu, étiquettes ICT, note d'exécution, notes libres.
@@ -27,8 +32,6 @@ aucune donnée qui sort du navigateur.
   qui suit un gain ou une perte, le sommet de la journée contre la clôture.
 - **Statistiques** : étiquette, heure, jour de semaine, long ou short, durée, taille,
   symbole, note d'exécution, qualité du setup.
-- **Playbooks** : des règles cochables par trade, et un écran qui chiffre ce que
-  coûte chaque règle violée.
 - **Discipline** : chaque jour, une note de 1 à 10, l'état avant la séance (sommeil, énergie,
   calme), des règles du jour à cocher par oui ou non, les erreurs commises et une leçon qui
   devient l'objectif du lendemain. L'écran Discipline compare les jours disciplinés aux autres,
@@ -40,8 +43,17 @@ aucune donnée qui sort du navigateur.
 - **Grille IFVG** : la note du setup sur 100, cochée critère par critère sous chaque trade
   (6 portes, Judas dans un HTF gap, CISD, SMT, sponsorship, AMD, stop hunt). Elle remplit la
   qualité du setup, et son écran chiffre ce que rapporte chaque note et chaque critère.
-- **Journal quotidien** : préparation du matin en cases séparées (biais, nuit, liquidité, niveaux,
-  annonces, invalidation, scénarios A et B, plan de risque), résumé de la journée et justesse du biais.
+- **Journal quotidien** en trois temps, un onglet chacun. **Avant la séance** : ce que tu as fait
+  (habitudes à cocher, heures de sommeil), ton état, ce que tu ressens écrit avec tes mots, et ton biais :
+  une direction et **une seule boîte de texte**. **Pendant** : les conditions de marché, et pour chaque trade
+  pourquoi tu l'as pris, le MMXM, tes pensées, ce que tu ressentais. **Après** : résumé, justesse du biais,
+  ce que tu ressens, discipline. Les émotions s'écrivent à la main : celles que l'app reconnaît dans ton
+  texte s'allument toutes seules et nourrissent les chiffres.
+  Un anneau de progression, une série de jours écrits et l'onglet **Mes données**, qui chiffre ce que
+  rapporte chaque émotion, chaque étape du MMXM, chaque condition de marché et chaque habitude.
+- **Revue de la semaine** : la fin de semaine, tes trades de la semaine avec ce que tu avais écrit,
+  tes erreurs, tes émotions, tes leçons, puis trois améliorations pour la semaine suivante. Elles
+  s'affichent toute la semaine en haut du tableau de bord et du journal, et la revue d'après demande si tu les as tenues.
 - **Carnet libre** avec gabarits, **comparaison de périodes**,
   **journal de backtest** séparé des trades réels.
 - **Synchronisation entre appareils** (ordinateur et téléphone) par Supabase, protégée par la clé
@@ -62,7 +74,7 @@ nulle part : pour passer d'un appareil à l'autre, exporter puis importer.
 node verifier-moteur.cjs
 ```
 
-336 vérifications. Le script ne contient pas de copie de la logique : il découpe le bloc
+392 vérifications. Le script ne contient pas de copie de la logique : il découpe le bloc
 compris entre `DEBUT MOTEUR` et `FIN MOTEUR` dans `index.html` et le rejoue, donc il teste
 bien le code livré. Le même test est accessible dans la page, onglet Réglages.
 
