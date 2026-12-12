@@ -398,7 +398,7 @@ verifier('apres une perte : 4 trades, moyenne -57,50', ap('p').moyenne, -57.5);
 verifier('apres une perte : delai moyen (5+1+5+5)/4 min', ap('p').delaiMoyen, 4);
 verifier('apres un BE : 1 trade de +40', ap('be').net, 40);
 verifier('apres 2 pertes de suite : a4 et b3, +80', ap('p2').nb + '/' + ap('p2').net, '2/80');
-verifier('journees a 4 ou 5 trades : 2, +110 par jour', aj.parNombre.filter(p => p.nom === '4 ou 5 trades')[0].moyenneJour, 110);
+verifier('journees a 4 ou 5 trades : 2, +110 par jour', aj.parNombre.filter(p => p.nom === '4 or 5 trades')[0].moyenneJour, 110);
 verifier('aucune journee a 3 trades : ligne absente', aj.parNombre.some(p => p.nom === '3 trades'), false);
 verifier('sommet moyen (200+100+45+150+100)/5', aj.sommet.moyenneHaut, 119);
 verifier('rendu moyen (80+0+0+0+180)/5', aj.sommet.moyenneRendu, 52);
@@ -410,10 +410,10 @@ const chev = M.analyseJournees([dj(19, '10:00:00', '10:30:00', -100, 'x1'), dj(1
 verifier('trades qui se chevauchent : pas comptes dans "apres une perte"', chev.apres.reduce((a, x) => a + x.nb, 0), 0);
 verifier('seuil BE par defaut : 10', chev.seuilBE, 10);
 verifier('aucun trade : rien ne casse', M.analyseJournees([], {}).nbJours, 0);
-verifier('tranche de duree 59 s', M.trancheDuree(59), 'Moins de 1 min');
-verifier('tranche de duree 1 h pile', M.trancheDuree(3600), '1 h et plus');
-verifier('tranche de taille 4 contrats', M.trancheTaille(4), '4 à 5 contrats');
-verifier('tranche de taille 20 contrats', M.trancheTaille(20), '11 contrats et plus');
+verifier('tranche de duree 59 s', M.trancheDuree(59), 'Under 1 min');
+verifier('tranche de duree 1 h pile', M.trancheDuree(3600), '1 h and more');
+verifier('tranche de taille 4 contrats', M.trancheTaille(4), '4 to 5 contracts');
+verifier('tranche de taille 20 contrats', M.trancheTaille(20), '11 contracts and more');
 
 titre('18. Le R ecrit a la main');
 verifier('lire "3"', M.lireR('3'), 3);
@@ -429,10 +429,10 @@ verifier('case vide = pas de R', M.lireR(''), null);
 verifier('"1:3" refuse (on veut le resultat)', isNaN(M.lireR('1:3')), true);
 verifier('"abc" refuse', isNaN(M.lireR('abc')), true);
 verifier('afficher +3 R', M.fmtR(3), '+3 R');
-verifier('afficher 2,5 sans zero inutile', M.fmtR(2.5), '+2,5 R');
+verifier('afficher 2,5 sans zero inutile', M.fmtR(2.5), '+2.5 R');
 verifier('afficher -1 R', M.fmtR(-1), '-1 R');
 verifier('afficher 0 R sans signe', M.fmtR(0), '0 R');
-verifier('afficher 1,25 R', M.fmtR(1.25), '+1,25 R');
+verifier('afficher 1,25 R', M.fmtR(1.25), '+1.25 R');
 // le R ecrit a la main passe avant celui calcule depuis le stop
 const avecStop = { net: 100, brut: 100, prixEntree: 100, stopPrevu: 99, qte: 1, multiplicateur: 50 };   // risque 50 $ -> 2 R
 verifier('sans R a la main : R calcule depuis le stop', M.rDuTrade(avecStop), 2);
@@ -485,19 +485,19 @@ const sousDe = (bloc, nom) => bloc.sous.filter(x => x.nom === nom)[0].note;
 verifier('strategie : la journee hors limites est mise de cote', nN.strategie.joursExclus.join(','), '2026-10-11');
 verifier('strategie : 6 trades mis de cote pour -600', nN.strategie.nbExclus + '/' + nN.strategie.netExclus, '6/-600');
 verifier('strategie : mesuree sur 20 trades en dollars', nN.strategie.nbTrades + (nN.strategie.enR ? 'R' : '$'), '20$');
-verifier('strategie : facteur de profit 2,0 = 90', sousDe(nN.strategie, 'Facteur de profit'), 90);
-verifier('strategie : esperance 50 / 100 = 0,5 = 90', sousDe(nN.strategie, 'Espérance par trade'), 90);
-verifier('strategie : marge 50 % contre 33,3 % = 93,33', sousDe(nN.strategie, 'Marge de réussite'), 93.333, 0.01);
+verifier('strategie : facteur de profit 2,0 = 90', sousDe(nN.strategie, 'Profit factor'), 90);
+verifier('strategie : esperance 50 / 100 = 0,5 = 90', sousDe(nN.strategie, 'Expectancy per trade'), 90);
+verifier('strategie : marge 50 % contre 33,3 % = 93,33', sousDe(nN.strategie, 'Win-rate margin'), 93.333, 0.01);
 verifier('strategie : 91 (20 trades, aucune retenue)', nN.strategie.total, 91);
-verifier('discipline : 10 journees sur 11 dans les limites', sousDe(nN.discipline, 'Journées dans tes limites'), 1000 / 11, 0.01);
-verifier('discipline : recul 400 / 700 = 0,571 -> 22,86', sousDe(nN.discipline, 'Recul contre gains'), 0.4 / 0.7 * 40, 0.01);
-verifier('discipline : regularite calculee', sousDe(nN.discipline, 'Régularité') > 30 && sousDe(nN.discipline, 'Régularité') < 32, true);
+verifier('discipline : 10 journees sur 11 dans les limites', sousDe(nN.discipline, 'Days within your limits'), 1000 / 11, 0.01);
+verifier('discipline : recul 400 / 700 = 0,571 -> 22,86', sousDe(nN.discipline, 'Drawdown vs gains'), 0.4 / 0.7 * 40, 0.01);
+verifier('discipline : regularite calculee', sousDe(nN.discipline, 'Consistency') > 30 && sousDe(nN.discipline, 'Consistency') < 32, true);
 verifier('note globale = moyenne des deux', nN.total, Math.round((91.111 + nN.discipline.sous.reduce((a, x) => a + x.note, 0) / 3) / 2));
 // sans limites dans les reglages : la mauvaise journee reste dans la strategie
 const nSans = M.noteGlobale(tN, M.statsDeTrades(tN), {});
 verifier('sans limites : rien de mis de cote', nSans.strategie.joursExclus.length, 0);
-verifier('sans limites : facteur 2000 / 1600 = 1,25 -> 44,17', sousDe(nSans.strategie, 'Facteur de profit'), 15 + 35 * 0.25 / 0.3, 0.01);
-verifier('sans limites : "journees dans tes limites" non calculable', sousDe(nSans.discipline, 'Journées dans tes limites'), null);
+verifier('sans limites : facteur 2000 / 1600 = 1,25 -> 44,17', sousDe(nSans.strategie, 'Profit factor'), 15 + 35 * 0.25 / 0.3, 0.01);
+verifier('sans limites : "journees dans tes limites" non calculable', sousDe(nSans.discipline, 'Days within your limits'), null);
 // 8 trades seulement : la note de strategie est ramenee vers 50
 const tPeu = [];
 for (let j = 1; j <= 4; j++) { tPeu.push(jn(j, '10:00:00', 300)); tPeu.push(jn(j, '11:00:00', -100)); }
@@ -509,16 +509,16 @@ const tR10 = [];
 for (let j = 1; j <= 5; j++) { tR10.push(jn(j, '10:00:00', 150, 2)); tR10.push(jn(j, '11:00:00', -80, -1)); }
 const nR = M.noteGlobale(tR10, M.statsDeTrades(tR10), limN);
 verifier('10 trades avec un R : mesuree en R', nR.strategie.enR, true);
-verifier('en R : esperance 0,5 R = 90', sousDe(nR.strategie, 'Espérance par trade'), 90);
-verifier('en R : facteur 10 R / 5 R = 2 -> 90', sousDe(nR.strategie, 'Facteur de profit'), 90);
+verifier('en R : esperance 0,5 R = 90', sousDe(nR.strategie, 'Expectancy per trade'), 90);
+verifier('en R : facteur 10 R / 5 R = 2 -> 90', sousDe(nR.strategie, 'Profit factor'), 90);
 verifier('en R : 10 trades, note 50 + 41,11 x 0,5 = 71', nR.strategie.total, 71);
 const nR9 = M.noteGlobale(tR10.slice(1), M.statsDeTrades(tR10.slice(1)), limN);
 verifier('9 trades avec un R seulement : reste en dollars', nR9.strategie.enR, false);
 // aucune perte
 const tGain = [jn(1, '10:00:00', 100), jn(2, '10:00:00', 50), jn(3, '10:00:00', 80)];
 const nGain = M.noteGlobale(tGain, M.statsDeTrades(tGain), limN);
-verifier('aucune perte : facteur de profit 100', sousDe(nGain.strategie, 'Facteur de profit'), 100);
-verifier('aucune perte : esperance non calculable', sousDe(nGain.strategie, 'Espérance par trade'), null);
+verifier('aucune perte : facteur de profit 100', sousDe(nGain.strategie, 'Profit factor'), 100);
+verifier('aucune perte : esperance non calculable', sousDe(nGain.strategie, 'Expectancy per trade'), null);
 verifier('aucun trade : pas de note', M.noteGlobale([], M.statsDeTrades([]), limN).total, null);
 
 titre('20. Le biais du matin contre la realite');
@@ -812,7 +812,7 @@ const tr = [
 ];
 const sem = tr.slice(1);
 const rp = M.repartitions(sem);
-verifier('par jour : cinq jours de bourse, lundi +50 $ sur 2 trades', rp.jours.length + ' ' + rp.jours[0].nom + ' ' + rp.jours[0].net + ' ' + rp.jours[0].nb, '5 Lun 50 2');
+verifier('par jour : cinq jours de bourse, lundi +50 $ sur 2 trades', rp.jours.length + ' ' + rp.jours[0].nom + ' ' + rp.jours[0].net + ' ' + rp.jours[0].nb, '5 Mon 50 2');
 verifier('lundi : 1 gagnant sur 2', rp.jours[0].taux, 0.5);
 verifier('un jour sans trade n a pas de taux', rp.jours[4].taux, null);
 verifier('par heure d entree : 10 h (3 trades, +60 $) et 11 h (1 trade, -50 $)', rp.heures.map(h => h.heure + ':' + h.nb + ':' + h.net).join(' '), '10:3:60 11:1:-50');
@@ -855,7 +855,7 @@ const tx = M.textesDuJour(vieux);
 const chaines = Object.keys(vieux).filter(k => typeof vieux[k] === 'string' && vieux[k].trim() !== '' && ['date', 'biaisSens', 'biaisJuste'].indexOf(k) < 0);
 verifier('chaque texte de la journee ressort, les 11 anciennes cases comprises', tx.length + ' ' + chaines.length, '15 15');
 verifier('aucun texte manquant', chaines.filter(k => !tx.some(x => x.cle === k && x.texte === vieux[k].trim())).join(' '), '');
-verifier('les anciennes cases gardent leur titre', tx.filter(x => x.cle === 'scenarioB')[0].titre + ' / ' + tx.filter(x => x.cle === 'stopJour')[0].titre, 'Scénario B : si je me trompe / J\'arrête la journée à');
+verifier('les anciennes cases gardent leur titre', tx.filter(x => x.cle === 'scenarioB')[0].titre + ' / ' + tx.filter(x => x.cle === 'stopJour')[0].titre, 'Scenario B: if I am wrong / I stop the day at');
 verifier('un champ inconnu sort sous Autres notes, pas cache', tx.filter(x => x.phase === 'autre').map(x => x.cle + '=' + x.texte).join(' '), 'champInconnu=une vieille note');
 verifier('rangement par moment de la journee', ['avant', 'pendant', 'apres'].map(p => tx.filter(x => x.phase === p).length).join(' '), '12 0 2');
 verifier('une case vide ou faite d espaces ne sort pas', tx.some(x => x.cle === 'vide'), false);
@@ -889,7 +889,7 @@ verifier('revue : risque respecte 2 fois, en partie 1, pas respecte 1', [rv.risq
 verifier('revue : le risque de chaque jour', rv.jours.map(l => l.risqueTenu || '-').join(' '), 'juste faux juste partiel -');
 const tx = M.textesDuJour({ date: '2026-12-08', risqueTenu: 'faux', risqueTexte: ' Stop déplacé deux fois. ', tradesMax: '3' });
 verifier('archives : la gestion du risque et les trades maximum sortent avec leur titre, le choix ne sort pas en texte',
-  tx.map(x => x.phase + ':' + x.titre + '=' + x.texte).join(' | '), 'avant:Trades maximum=3 | apres:Comment j\'ai géré mon risque=Stop déplacé deux fois.');
+  tx.map(x => x.phase + ':' + x.titre + '=' + x.texte).join(' | '), 'avant:Max trades=3 | apres:How I managed my risk=Stop déplacé deux fois.');
 }
 
 console.log('\n' + '='.repeat(58));
