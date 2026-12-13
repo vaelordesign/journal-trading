@@ -934,6 +934,13 @@ nav::-webkit-scrollbar{display:none}
 .tb-rappel{display:flex;gap:14px;align-items:center;flex-wrap:wrap;padding:14px 18px;border-radius:16px;margin-bottom:14px;border:1px solid rgba(214,182,115,.35);background:linear-gradient(135deg,rgba(214,182,115,.14),rgba(214,182,115,.03));animation:jrMonte .5s ease both}
 .tb-rappel b{font-family:var(--serif);font-size:19px;font-weight:500}
 .tb-rappel .droite{margin-left:auto}
+.tb-biais[data-biais-lundi]{cursor:pointer}
+.tb-biais>div{min-width:0}
+.tb-biais-sens{font-family:var(--serif);font-size:21px;margin-top:4px;color:var(--or)}
+.tb-biais-sens.haussier{color:#5fd99f}
+.tb-biais-sens.baissier{color:var(--rouge)}
+.tb-biais-texte{font-size:14px;margin-top:6px;white-space:pre-wrap;overflow-wrap:anywhere;color:var(--texte2)}
+.tb-biais-texte.court{display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden}
 .tb-objectifs{margin:0;padding:0;list-style:none;display:grid;gap:6px}
 .tb-objectifs li{display:flex;gap:10px;align-items:baseline;font-size:14px}
 .tb-objectifs li::before{content:"";flex:0 0 6px;height:6px;border-radius:50%;background:var(--or);transform:translateY(-2px)}
@@ -5283,6 +5290,19 @@ function titreSemaine(lundi){
 function htmlObjectifs(liste){
   return '<ul class="tb-objectifs">' + liste.map(function(o){ return '<li>' + ech(o) + '</li>'; }).join('') + '</ul>';
 }
+// le biais d'une semaine : ecrit a la revue de la semaine d'avant (carte « My bias for next week »)
+var NOMS_BIAIS_SEMAINE = { haussier: '&#9650; Bullish', baissier: '&#9660; Bearish', neutre: '&#8212; Neutral, no bias' };
+function biaisSemaine(lundi){
+  var avant = lundiDecale(lundi, -1), n = noteRevue(avant), r = n && n.revue;
+  if (!r || (!r.biaisProchainSens && !texteRempli(r.biaisProchainTexte))) return null;
+  return { sens: r.biaisProchainSens || '', texte: (r.biaisProchainTexte || '').trim(), ecritLundi: avant };
+}
+function htmlBiaisSemaine(b, titre, court){
+  return '<div class="tb-rappel tb-biais"' + (court ? ' data-biais-lundi="' + b.ecritLundi + '" title="Open the review where I wrote it"' : '') + '><div>' +
+    '<span class="petit" style="letter-spacing:.2em;text-transform:uppercase;color:var(--or)">' + titre + '</span>' +
+    (b.sens ? '<div class="tb-biais-sens ' + b.sens + '">' + NOMS_BIAIS_SEMAINE[b.sens] + '</div>' : '') +
+    (b.texte ? '<div class="tb-biais-texte' + (court ? ' court' : '') + '">' + ech(b.texte) + '</div>' : '') + '</div></div>';
+}
 // en haut du tableau de bord : le rappel de fin de semaine, sinon les objectifs de la semaine
 function rendreRappelBord(){
   var auj = new Date(), jour = auj.getDay(), lundi = lundiDe(cleJour(auj.getTime()));
@@ -5298,8 +5318,13 @@ function rendreRappelBord(){
     if (obj.length) html = '<div class="tb-rappel"><div><span class="petit" style="letter-spacing:.2em;text-transform:uppercase;color:var(--or)">What I am improving this week</span>' +
       htmlObjectifs(obj) + '</div></div>';
   }
+  // mon biais de la semaine ; la fin de semaine, celui de la semaine qui vient s'il est deja ecrit
+  var bProchain = (jour === 6 || jour === 0) ? biaisSemaine(lundiDecale(lundi, 1)) : null;
+  var bSemaine = bProchain || biaisSemaine(lundi);
+  if (bSemaine) html += htmlBiaisSemaine(bSemaine, bProchain ? 'My bias for next week' : 'My bias this week', true);
   $('#tbRappel').innerHTML = html;
   if ($('#tbVersRevue')) $('#tbVersRevue').onclick = function(){ E.revueLundi = lundi; allerA('revue'); };
+  $$('#tbRappel [data-biais-lundi]').forEach(function(d){ d.onclick = function(){ E.revueLundi = d.dataset.biaisLundi; allerA('revue'); }; });
 }
 
 var rvMinuteur = null;
@@ -5318,7 +5343,7 @@ function rendreRevue(force){
     ? (rv.nbJoursEcrits ? 'No trade this week, ' + rv.nbJoursEcrits + ' day' + (rv.nbJoursEcrits > 1 ? 's' : '') + ' of journal.' : 'Nothing this week yet.')
     : NOMS_COMPTES[E.vue] + ': ' + s.nb + ' trade' + (s.nb > 1 ? 's' : '') + ' over ' + rv.nbJoursTrades + ' day' + (rv.nbJoursTrades > 1 ? 's' : '') +
       '. Reread them with a cool head, then choose what you change.';
-  $('#rvEtat').textContent = note && note.maj && revueEcrite(note) ? 'review saved on ' + fmtDate(note.maj) : '';
+  $('#rvEtat').textContent = note && note.maj ? 'review saved on ' + fmtDate(note.maj) : '';
   var stat = function(e, v, sous, c){ return '<div class="jr-stat"><div class="e">' + e + '</div><div class="v ' + (c || '') + '">' + v + '</div><div class="s">' + (sous || '') + '</div></div>'; };
   $('#rvStats').innerHTML =
     stat('Result', s.nb ? signe(s.net, 0) : '--', s.nb ? s.nbG + ' winner' + (s.nbG > 1 ? 's' : '') + ', ' + s.nbP + ' loser' + (s.nbP > 1 ? 's' : '') : '', s.nb ? cls(s.net) : '') +
@@ -5340,6 +5365,19 @@ function rendreRevue(force){
             return '<button type="button" data-v="' + q[0] + '"' + (tenus[i] === q[0] ? ' class="on"' : '') + '>' + q[1] + '</button>';
           }).join('') + '</div></div>';
       }).join('') + '</div>';
+  }
+  // mon biais pour cette semaine, ecrit a la revue d'avant : avait-il raison ?
+  var bCette = biaisSemaine(lundi);
+  if (bCette) {
+    html += '<div class="carte jr-carte"><div class="jr-entete"><span class="jr-ico">&#9650;</span><div><h3>My bias for this week</h3>' +
+      '<div class="petit gris">Written at last week\'s review. Was it right?</div></div></div>' +
+      (bCette.sens ? '<div class="tb-biais-sens ' + bCette.sens + '">' + NOMS_BIAIS_SEMAINE[bCette.sens] + '</div>' : '') +
+      (bCette.texte ? '<div class="tb-biais-texte" style="margin-bottom:12px">' + ech(bCette.texte) + '</div>' : '') +
+      '<div class="choix-boutons" id="rvBiaisJuste" data-v="' + (r.biaisSemaineJuste || '') + '" style="margin-top:10px">' +
+        ['juste:Right', 'partiel:Partly', 'faux:Wrong'].map(function(x){
+          var q = x.split(':');
+          return '<button type="button" data-v="' + q[0] + '"' + (r.biaisSemaineJuste === q[0] ? ' class="on"' : '') + '>' + q[1] + '</button>';
+        }).join('') + '</div></div>';
   }
   // 2. jour par jour
   html += '<div class="carte jr-carte"><div class="jr-entete"><span class="jr-ico">1</span><div><h3>Day by day</h3><div class="petit gris">Tap a day to reopen its journal.</div></div></div>' +
@@ -5408,6 +5446,17 @@ function rendreRevue(force){
       return '<div><b>' + (i + 1) + '</b><input data-amel="' + i + '" autocomplete="off" value="' + ech(x) + '" placeholder="' +
         ['e.g. no trade before the confirmation candle closes', 'e.g. 2 trades max per day', 'e.g. write the why before entering'][i] + '"></div>';
     }).join('') + '</div></div>';
+  // 6. mon biais pour la semaine d'apres
+  var aBiais = !!(r.biaisProchainSens || texteRempli(r.biaisProchainTexte));
+  html += '<div class="carte jr-carte rv-ecrire' + (aBiais ? ' fait' : '') + '" id="rvCarteBiais"><div class="jr-entete"><span class="jr-ico">6</span><div><h3>My bias for next week</h3>' +
+    '<div class="petit gris">' + titreSemaine(lundiDecale(lundi, 1)) + '. It will show at the top of the dashboard and the daily journal all that week.</div></div></div>' +
+    '<div class="choix-boutons jr-biais" id="rvBiaisSens" data-v="' + (r.biaisProchainSens || '') + '">' +
+      ['haussier:&#9650;:Bullish', 'baissier:&#9660;:Bearish', 'neutre:&#8212;:Neutral, no bias'].map(function(x){
+        var q = x.split(':');
+        return '<button type="button" data-v="' + q[0] + '"' + (r.biaisProchainSens === q[0] ? ' class="on"' : '') + '><b>' + q[1] + '</b> ' + q[2] + '</button>';
+      }).join('') + '</div>' +
+    '<label class="champ"><span>My weekly bias, in my own words</span><textarea id="rvBiaisTexte" placeholder="Why this bias: the weekly and daily picture, the liquidity price is drawn to, my key levels, the news of the week, what would invalidate it.">' +
+      ech(r.biaisProchainTexte || '') + '</textarea></label></div>';
   $('#rvCorps').innerHTML = html;
 
   $('#rvSuiv').disabled = courante;
@@ -5415,6 +5464,11 @@ function rendreRevue(force){
   $$('#rvCorps .rv-trade').forEach(function(d){ d.onclick = function(){ ouvrirTrade(d.dataset.cle); }; });
   $$('#rvCorps textarea, #rvCorps input').forEach(function(z){ z.oninput = function(){ clearTimeout(rvMinuteur); rvMinuteur = setTimeout(ecrireRevue, 900); }; });
   $$('#rvCorps [data-tenu]').forEach(function(bo){
+    $$('button', bo).forEach(function(b){
+      b.onclick = function(){ peindreChoix(bo, bo.dataset.v === b.dataset.v ? '' : b.dataset.v); ecrireRevue(); };
+    });
+  });
+  $$('#rvBiaisSens, #rvBiaisJuste').forEach(function(bo){
     $$('button', bo).forEach(function(b){
       b.onclick = function(){ peindreChoix(bo, bo.dataset.v === b.dataset.v ? '' : b.dataset.v); ecrireRevue(); };
     });
@@ -5429,13 +5483,20 @@ function ecrireRevue(){
   if (!n) n = { id: 'revue-' + lundi, dossier: DOSSIER_REVUES, titre: 'Review: ' + titreSemaine(lundi).toLowerCase(), corps: '', cree: Date.now() };
   var tenus = {};
   $$('#rvCorps [data-tenu]').forEach(function(bo){ if (bo.dataset.v) tenus[bo.dataset.tenu] = bo.dataset.v; });
+  var avant = n.revue || {}, bj = $('#rvBiaisJuste');
   n.revue = { semaine: lundi, bien: $('#rvBien').value, mal: $('#rvMal').value,
-              ameliorer: $$('#rvCorps [data-amel]').map(function(z){ return z.value.trim(); }).filter(function(x){ return x !== ''; }), tenus: tenus };
-  if (nouvelle && !revueEcrite(n) && !Object.keys(tenus).length) return;   // rien a garder
+              ameliorer: $$('#rvCorps [data-amel]').map(function(z){ return z.value.trim(); }).filter(function(x){ return x !== ''; }), tenus: tenus,
+              biaisProchainSens: $('#rvBiaisSens') ? $('#rvBiaisSens').dataset.v : (avant.biaisProchainSens || ''),
+              biaisProchainTexte: $('#rvBiaisTexte') ? $('#rvBiaisTexte').value : (avant.biaisProchainTexte || ''),
+              biaisSemaineJuste: bj ? bj.dataset.v : (avant.biaisSemaineJuste || '') };
+  var aBiais = !!(n.revue.biaisProchainSens || texteRempli(n.revue.biaisProchainTexte));
+  if (nouvelle && !revueEcrite(n) && !Object.keys(tenus).length && !aBiais && !n.revue.biaisSemaineJuste) return;   // rien a garder
   var para = function(t){ return ech(t.trim()).replace(/\n/g, '<br>'); };
   n.corps = (texteRempli(n.revue.bien) ? '<p><b>What worked well</b><br>' + para(n.revue.bien) + '</p>' : '') +
     (texteRempli(n.revue.mal) ? '<p><b>What cost me</b><br>' + para(n.revue.mal) + '</p>' : '') +
-    (n.revue.ameliorer.length ? '<p><b>My improvements for next week</b><br>' + n.revue.ameliorer.map(function(x, i){ return (i + 1) + '. ' + ech(x); }).join('<br>') + '</p>' : '');
+    (n.revue.ameliorer.length ? '<p><b>My improvements for next week</b><br>' + n.revue.ameliorer.map(function(x, i){ return (i + 1) + '. ' + ech(x); }).join('<br>') + '</p>' : '') +
+    (aBiais ? '<p><b>My bias for next week</b>' + (n.revue.biaisProchainSens ? '<br>' + NOMS_BIAIS_SEMAINE[n.revue.biaisProchainSens] : '') +
+      (texteRempli(n.revue.biaisProchainTexte) ? '<br>' + para(n.revue.biaisProchainTexte) : '') + '</p>' : '');
   n.maj = Date.now();
   if (nouvelle) E.notes.push(n);
   if (E.reglages.dossiers.indexOf(DOSSIER_REVUES) < 0 && !E.notes.some(function(x){ return x !== n && x.dossier === DOSSIER_REVUES; })) n.dossier = E.reglages.dossiers[0] || DOSSIER_REVUES;
@@ -5446,6 +5507,7 @@ function ecrireRevue(){
     el.classList.remove('bat'); void el.offsetWidth; el.classList.add('bat');
     var carte = $('#rvCarteEcrire');
     if (carte) carte.classList.toggle('fait', revueEcrite(n));
+    if ($('#rvCarteBiais')) $('#rvCarteBiais').classList.toggle('fait', aBiais);
   });
 }
 
@@ -7885,8 +7947,9 @@ function rendreJournal(){
   $('#jrEmoAvantTexte').value = note.emoAvantTexte || ''; $('#jrEmoAvantTexte')._emo = detecterEmotions(note.emoAvantTexte);
   $('#jrEmoApresTexte').value = note.emoApresTexte || ''; $('#jrEmoApresTexte')._emo = detecterEmotions(note.emoApresTexte);
   $('#jrObjectifsSemaine').innerHTML = (function(){
-    var obj = objectifsSemaine(lundiDe(cle));
-    return obj.length ? '<div class="tb-rappel"><div><span class="petit" style="letter-spacing:.2em;text-transform:uppercase;color:var(--or)">What I am improving this week</span>' + htmlObjectifs(obj) + '</div></div>' : '';
+    var obj = objectifsSemaine(lundiDe(cle)), bs = biaisSemaine(lundiDe(cle));
+    return (bs ? htmlBiaisSemaine(bs, 'My bias this week') : '') +
+      (obj.length ? '<div class="tb-rappel"><div><span class="petit" style="letter-spacing:.2em;text-transform:uppercase;color:var(--or)">What I am improving this week</span>' + htmlObjectifs(obj) + '</div></div>' : '');
   })();
   $('#journalBilan').value = note.bilan || '';
   $('#journalEtat').textContent = note.maj ? 'saved on ' + fmtDate(note.maj) : '';
